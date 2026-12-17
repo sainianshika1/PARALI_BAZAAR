@@ -1,0 +1,456 @@
+.market {
+  background: #fff9ef;
+  color: #303b13;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.market header,
+.market nav,
+.language,
+.market #roles a,
+.benefits > div {
+  display: flex;
+  align-items: center;
+}
+.market header {
+  background: #29330f;
+  color: white;
+  gap: 3vw;
+  padding: 14px 5%;
+  justify-content: space-between;
+}
+.market .brand {
+  font:
+    700 clamp(21px, 2.4vw, 40px) Georgia,
+    serif;
+  letter-spacing: -0.025em;
+}
+.market .brand > span:last-child {
+  color: inherit;
+}
+.market .brand-icon {
+  background: none;
+  color: #ffdc86;
+}
+.market .brand-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.market nav {
+  gap: 3vw;
+  margin: auto;
+  font-weight: 600;
+}
+.market nav a {
+  border-bottom: 3px solid #ffda83;
+}
+.market nav > * {
+  padding-block: 10px;
+}
+.language {
+  gap: 6px;
+  border: 1px solid;
+  border-radius: 10px;
+  padding: 0 10px;
+  min-height: 44px;
+  width: max-content;
+}
+.language select {
+  cursor: pointer;
+  background: transparent;
+  font-weight: 600;
+  min-height: 42px;
+}
+.language option {
+  color: #273413;
+  background: white;
+}
+.sidebar .language {
+  margin: 0 0 20px 6px;
+}
+.market .start {
+  padding: 12px 21px;
+  background: #ffda83;
+  border-radius: 11px;
+  color: #21240e;
+  font-weight: bold;
+}
+.market main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.sunrise {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(38px, 4vw, 80px) 6.6%;
+  background:
+    linear-gradient(
+      90deg,
+      #fff9ef 0%,
+      #fff9effa 29%,
+      #fff9efee 47%,
+      transparent 68%
+    ),
+    url("/bale.jpg") right center/70% 100% no-repeat;
+}
+.sunrise h1 {
+  font-size: clamp(58px, 6.65vw, 122px);
+  letter-spacing: -0.055em;
+  line-height: 1.12;
+  font-weight: 800;
+}
+.sunrise em {
+  color: #d6881f;
+  font-style: normal;
+}
+.sunrise h2 {
+  font-size: clamp(24px, 2.72vw, 52px);
+  margin-top: 16px;
+}
+.sunrise > p {
+  font-size: clamp(17px, 1.45vw, 28px);
+  line-height: 1.42;
+  max-width: 48%;
+  margin: 17px 0 36px;
+  color: #25271e;
+}
+.market #roles {
+  display: grid;
+  grid-template-columns: 1fr 1.06fr;
+  gap: 14px;
+  width: min(70%, 1040px);
+}
+.market #roles a {
+  gap: 1.25vw;
+  background: #333e13;
+  color: white;
+  padding: 1.55vw;
+  border-radius: 18px;
+  box-shadow: 0 3px 9px #462d0914;
+  transition: transform 0.2s;
+}
+.market #roles a:hover {
+  transform: translateY(-3px);
+}
+.market #roles a + a {
+  background: #ffd38a;
+  color: #232a0f;
+}
+.market #roles svg:first-child {
+  width: 3.6vw;
+  height: 3.6vw;
+  stroke-width: 1.45;
+}
+.market #roles svg:last-child {
+  margin-left: auto;
+  padding: 7px;
+  background: #ffffff29;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.market #roles a + a svg:last-child {
+  background: #ffb748;
+}
+.market #roles div {
+  border-left: 1px solid #ffffff75;
+  padding-left: 1.2vw;
+}
+.market #roles a + a div {
+  border-color: #916c32;
+}
+.market #roles h3 {
+  font-size: clamp(18px, 1.55vw, 32px);
+  margin-bottom: 6px;
+}
+.market #roles span,
+.benefits p {
+  font-size: clamp(14px, 1.12vw, 22px);
+  line-height: 1.36;
+  display: block;
+}
+.benefits {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 28px 4% 14px;
+}
+.benefits > div {
+  padding: 0 2vw;
+  gap: 1vw;
+}
+.benefits > div + div {
+  border-left: 1px solid #d8b579;
+}
+.benefits svg {
+  width: 3.3vw;
+  height: 3.3vw;
+  stroke-width: 1.6;
+}
+.benefits p {
+  margin-top: 5px;
+  color: #454631;
+}
+.benefits h3 {
+  font-size: clamp(16px, 1.35vw, 26px);
+}
+.motto {
+  text-align: center;
+  margin-top: 12px;
+  font-size: 1.25rem;
+}
+.fields {
+  height: clamp(110px, 10vw, 190px);
+  position: relative;
+  overflow: hidden;
+}
+.hills,
+.ridge,
+.furrows {
+  position: absolute;
+  inset: 0;
+}
+.hills {
+  background:
+    radial-gradient(ellipse 31% 84% at 67% 111%, #a5a36d 99%, transparent),
+    radial-gradient(ellipse 30% 80% at 28% 109%, #afab73 99%, transparent),
+    radial-gradient(ellipse 90% 62% at 50% 100%, #c6ba82 99%, transparent);
+}
+.ridge {
+  background: #394416;
+  top: 62%;
+  border-radius: 55% 55% 0 0/45% 45% 0 0;
+}
+.furrows {
+  top: 63%;
+  left: 25%;
+  right: 12%;
+  background: repeating-conic-gradient(
+    from 95deg at 59% -8%,
+    #657128 0 6deg,
+    #90943a 7deg 11deg,
+    #394416 12deg 14deg
+  );
+  clip-path: ellipse(54% 108% at 55% 109%);
+}
+.tractor {
+  position: absolute;
+  bottom: 23%;
+  left: 0;
+  width: clamp(70px, 7vw, 125px);
+  animation: drive 36s linear infinite;
+  color: #303b13;
+}
+.tractor svg {
+  width: 100%;
+  height: auto;
+  fill: #f4d88c;
+}
+@keyframes drive {
+  0% {
+    transform: translateX(-12vw);
+    bottom: 19%;
+  }
+  25% {
+    transform: translateX(17.25vw);
+    bottom: 26%;
+  }
+  50% {
+    transform: translateX(46.5vw);
+    bottom: 28%;
+  }
+  75% {
+    transform: translateX(75.75vw);
+    bottom: 26%;
+  }
+  100% {
+    transform: translateX(105vw);
+    bottom: 19%;
+  }
+}
+.stalks {
+  position: absolute;
+  bottom: 0;
+  left: 2%;
+  height: 92%;
+  display: flex;
+  align-items: end;
+  gap: 0.8vw;
+  color: #e8a02b;
+}
+.stalks i {
+  width: 3px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: sway 3s ease-in-out infinite alternate;
+}
+.stalks svg {
+  transform: translate(-45%, -30%) rotate(-40deg);
+  fill: none;
+}
+.side1 {
+  left: auto;
+  right: 4%;
+  color: #536021;
+  transform: scaleX(-1);
+}
+@keyframes sway {
+  from {
+    transform: rotate(1deg);
+  }
+  to {
+    transform: rotate(10deg);
+  }
+}
+.still * {
+  animation-play-state: paused !important;
+}
+.tractor {
+  animation-delay: -8s;
+}
+.motion {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  padding: 12px;
+  background: #fff9ef;
+  border-radius: 50%;
+}
+.market dialog {
+  margin: auto;
+  padding: 26px;
+  border-radius: 18px;
+  width: min(760px, 92%);
+  color: inherit;
+}
+.market dialog::backdrop {
+  background: #15200da1;
+}
+html:not(:lang(en)) :is(h1, h2, h3, .brand) {
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+html:not(:lang(en)) .sunrise h1 {
+  font-size: clamp(40px, 4.1vw, 74px);
+}
+@media (max-width: 1050px) {
+  .market header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .market nav {
+    order: 4;
+    width: 100%;
+    justify-content: space-around;
+  }
+  .market .language {
+    margin-left: auto;
+  }
+  .market #roles {
+    width: 86%;
+  }
+  .sidebar .language {
+    margin: 0;
+  }
+}
+@media (max-width: 800px) {
+  .sidebar .language {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .sidebar nav {
+    grid-row: 3;
+  }
+  .sunrise {
+    background-size:
+      100% 100%,
+      cover;
+  }
+  .sunrise > p {
+    max-width: 65%;
+  }
+  .market #roles {
+    width: 100%;
+  }
+  .benefits {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px 0;
+  }
+  .benefits > div:nth-child(3) {
+    border: 0;
+  }
+  .benefits svg {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-width: 650px) {
+  .market .start {
+    display: none;
+  }
+  .market header {
+    padding: 10px 4% 4px;
+  }
+  .market nav {
+    font-size: 14px;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .market .brand-icon {
+    width: 26px;
+    margin-right: 5px;
+  }
+  .market .language {
+    padding: 0 5px;
+    font-size: 14px;
+  }
+  .sunrise {
+    padding: 28px 5% 0;
+    background:
+      linear-gradient(#fff9ef 0%, #fff9efed 30%, transparent 56%, #fff9ef 76%),
+      url("/bale.jpg") center 45%/100% auto no-repeat;
+  }
+  .sunrise h1 {
+    font-size: 11vw;
+  }
+  html:not(:lang(en)) .sunrise h1 {
+    font-size: 8vw;
+  }
+  .sunrise h2 {
+    font-size: 5.5vw;
+    margin-top: 8px;
+  }
+  .sunrise > p {
+    max-width: 100%;
+    margin: 10px 0 34vw;
+    font-size: 16px;
+  }
+  .market #roles {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .market #roles a {
+    padding: 16px;
+    gap: 14px;
+  }
+  .market #roles div {
+    padding-left: 12px;
+  }
+  .market #roles svg:first-child {
+    width: 32px;
+    height: 32px;
+  }
+  .benefits > div {
+    display: block;
+    padding: 0 10px;
+  }
+  .benefits svg {
+    margin-bottom: 8px;
+  }
+  .motto {
+    font-size: 1rem;
+  }
+}
