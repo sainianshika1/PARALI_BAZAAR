@@ -1,0 +1,780 @@
+{
+  "created_at_utc": "2026-12-17T14:51:29.044810+00:00",
+  "acquisition_time_convention": {
+    "field": "acq_time",
+    "format": "HHMM UTC",
+    "conversion": "Combine acq_date and acq_time in UTC, convert to Asia/Kolkata, then use the local calendar date.",
+    "official_reference": "https://www.earthdata.nasa.gov/data/instruments/viirs/viirs-i-band-375-m-active-fire-data",
+    "verification": "The current NASA Earthdata VIIRS I-Band 375 m Active Fire Data attribute table describes Acquisition Time as satellite acquisition/overpass time in UTC."
+  },
+  "selected_model_name": "Random Forest Classifier",
+  "selected_model_variant": "max_depth=20",
+  "selected_hyperparameters": {
+    "n_estimators": 100,
+    "max_depth": 20,
+    "min_samples_leaf": 10,
+    "max_features": "sqrt",
+    "class_weight": "balanced_subsample",
+    "n_jobs": -1,
+    "random_state": 42
+  },
+  "selected_feature_configuration": "engineered_with_geo",
+  "required_original_input_features": [
+    {
+      "name": "temperature_max_c",
+      "dtype": "number",
+      "unit": "degrees Celsius"
+    },
+    {
+      "name": "temperature_min_c",
+      "dtype": "number",
+      "unit": "degrees Celsius"
+    },
+    {
+      "name": "rainfall_mm",
+      "dtype": "number",
+      "unit": "millimetres per day"
+    },
+    {
+      "name": "wind_speed_max_kmh",
+      "dtype": "number",
+      "unit": "kilometres per hour"
+    },
+    {
+      "name": "humidity_mean_pct",
+      "dtype": "number",
+      "unit": "percent"
+    },
+    {
+      "name": "latitude",
+      "dtype": "number",
+      "unit": "decimal degrees north"
+    },
+    {
+      "name": "longitude",
+      "dtype": "number",
+      "unit": "decimal degrees east"
+    },
+    {
+      "name": "month",
+      "dtype": "integer",
+      "unit": "calendar month, 1-12"
+    }
+  ],
+  "selected_model_feature_order": [
+    "temperature_max_c",
+    "temperature_min_c",
+    "rainfall_mm",
+    "wind_speed_max_kmh",
+    "humidity_mean_pct",
+    "latitude",
+    "longitude",
+    "month",
+    "temperature_mean",
+    "temperature_range",
+    "is_dry_day",
+    "month_sin",
+    "month_cos"
+  ],
+  "engineered_feature_definitions": {
+    "temperature_mean": "(temperature_max_c + temperature_min_c) / 2; degrees Celsius",
+    "temperature_range": "temperature_max_c - temperature_min_c; degrees Celsius",
+    "is_dry_day": "1 when rainfall_mm == 0, otherwise 0",
+    "month_sin": "sin(2 * pi * month / 12); unitless",
+    "month_cos": "cos(2 * pi * month / 12); unitless"
+  },
+  "coordinates_used_as_model_features": true,
+  "excluded_from_model_inputs": [
+    "fire_detection_count",
+    "state",
+    "district",
+    "date",
+    "fire_detected"
+  ],
+  "target": {
+    "column": "fire_detected",
+    "classes": {
+      "0": "No matching regional VIIRS active-fire detection",
+      "1": "One or more matching regional VIIRS active-fire detections"
+    },
+    "positive_definition": "fire_detection_count > 0"
+  },
+  "threshold": {
+    "value": 0.45268747679367394,
+    "selection": "Maximize F1 on the 2024 chronological validation rows from non-held-out location groups; ties favor recall, then higher threshold.",
+    "probability_calibration": "No post-fit calibration was applied; Brier score is reported."
+  },
+  "split_periods": {
+    "training": "2021-2023",
+    "model_selection_validation": "2024, non-held-out location groups",
+    "full_chronological_validation_report": "2024, all locations",
+    "final_chronological_test": "2025, all locations"
+  },
+  "dataset": {
+    "path": "data\\fire_risk_training_multi_location.csv",
+    "inspection": {
+      "shape": [
+        91300,
+        15
+      ],
+      "columns": [
+        "date",
+        "state",
+        "district",
+        "latitude",
+        "longitude",
+        "temperature_max_c",
+        "temperature_min_c",
+        "rainfall_mm",
+        "wind_speed_max_kmh",
+        "humidity_mean_pct",
+        "weather_grid_latitude",
+        "weather_grid_longitude",
+        "month",
+        "fire_detection_count",
+        "fire_detected"
+      ],
+      "dtypes": {
+        "date": "datetime64[us]",
+        "state": "str",
+        "district": "str",
+        "latitude": "float64",
+        "longitude": "float64",
+        "temperature_max_c": "float64",
+        "temperature_min_c": "float64",
+        "rainfall_mm": "float64",
+        "wind_speed_max_kmh": "float64",
+        "humidity_mean_pct": "int64",
+        "weather_grid_latitude": "float64",
+        "weather_grid_longitude": "float64",
+        "month": "int64",
+        "fire_detection_count": "int64",
+        "fire_detected": "int64"
+      },
+      "missing_values_per_column": {
+        "date": 0,
+        "state": 0,
+        "district": 0,
+        "latitude": 0,
+        "longitude": 0,
+        "temperature_max_c": 0,
+        "temperature_min_c": 0,
+        "rainfall_mm": 0,
+        "wind_speed_max_kmh": 0,
+        "humidity_mean_pct": 0,
+        "weather_grid_latitude": 0,
+        "weather_grid_longitude": 0,
+        "month": 0,
+        "fire_detection_count": 0,
+        "fire_detected": 0
+      },
+      "duplicate_location_date_rows": 0,
+      "locations": 50,
+      "states": 14,
+      "target_distribution": {
+        "negative": 68324,
+        "positive": 22976
+      },
+      "date_range": {
+        "start": "2021-01-01",
+        "end": "2025-12-31"
+      },
+      "fire_detection_count_excluded_from_model_features": true
+    },
+    "class_distribution_by_year": {
+      "2021": {
+        "negative": 13878,
+        "positive": 4372
+      },
+      "2022": {
+        "negative": 13792,
+        "positive": 4458
+      },
+      "2023": {
+        "negative": 13454,
+        "positive": 4796
+      },
+      "2024": {
+        "negative": 13622,
+        "positive": 4678
+      },
+      "2025": {
+        "negative": 13578,
+        "positive": 4672
+      }
+    },
+    "source_files": [
+      "data/raw/viirs-snpp_2021_India.csv",
+      "data/raw/viirs-snpp_2022_India.csv",
+      "data/raw/viirs-snpp_2023_India.csv",
+      "data/raw/viirs-snpp_2024_India.csv",
+      "data/raw/viirs-snpp_2025_India.csv"
+    ],
+    "weather_model": "era5",
+    "weather_collection_metadata": "data\\raw\\weather_multi_location_metadata.json",
+    "unresolved_provenance_issues": [
+      "The local VIIRS CSV metadata does not record the original download URL/query, extraction date, or source archive checksum. NASA FIRMS field definitions are verified, but the exact provenance of these local exports remains unknown."
+    ]
+  },
+  "model_selection": {
+    "ranking": "Validation F1, then validation recall, average precision, and lower Brier score.",
+    "best_by_feature_configuration": [
+      {
+        "feature_configuration": "engineered_with_geo",
+        "model_name": "Random Forest Classifier",
+        "model_variant": "max_depth=20",
+        "validation_f1": 0.6611420138494721,
+        "validation_recall": 0.7840603123317178,
+        "validation_average_precision": 0.702245895158345,
+        "validation_brier_score": 0.13381096661400604
+      },
+      {
+        "feature_configuration": "engineered_without_geo",
+        "model_name": "Random Forest Classifier",
+        "model_variant": "max_depth=12",
+        "validation_f1": 0.5791220252204419,
+        "validation_recall": 0.8222940226171244,
+        "validation_average_precision": 0.5189159300319909,
+        "validation_brier_score": 0.177313918604185
+      },
+      {
+        "feature_configuration": "original_with_geo",
+        "model_name": "Random Forest Classifier",
+        "model_variant": "max_depth=20",
+        "validation_f1": 0.6602626459143969,
+        "validation_recall": 0.7310177705977383,
+        "validation_average_precision": 0.7025231282300534,
+        "validation_brier_score": 0.13428916812458871
+      },
+      {
+        "feature_configuration": "original_without_geo",
+        "model_name": "Random Forest Classifier",
+        "model_variant": "max_depth=12",
+        "validation_f1": 0.5788969743393336,
+        "validation_recall": 0.813947226709747,
+        "validation_average_precision": 0.5164769177586495,
+        "validation_brier_score": 0.17766267396328975
+      }
+    ],
+    "best_by_model_family": [
+      {
+        "model_name": "Decision Tree Classifier",
+        "model_variant": "max_depth=14",
+        "feature_configuration": "engineered_with_geo",
+        "validation_f1": 0.638510223953262,
+        "validation_recall": 0.7062466343564889,
+        "validation_average_precision": 0.6576258784942799,
+        "validation_brier_score": 0.15774393274725637
+      },
+      {
+        "model_name": "Gradient Boosting Classifier",
+        "model_variant": "learning_rate=0.1",
+        "feature_configuration": "engineered_with_geo",
+        "validation_f1": 0.6332997424700482,
+        "validation_recall": 0.7614431879375336,
+        "validation_average_precision": 0.6372326980467401,
+        "validation_brier_score": 0.16046402995598974
+      },
+      {
+        "model_name": "Logistic Regression",
+        "model_variant": "C=1.0",
+        "feature_configuration": "engineered_without_geo",
+        "validation_f1": 0.5655121181168168,
+        "validation_recall": 0.8198707592891761,
+        "validation_average_precision": 0.4785664405702748,
+        "validation_brier_score": 0.194920755972821
+      },
+      {
+        "model_name": "Random Forest Classifier",
+        "model_variant": "max_depth=20",
+        "feature_configuration": "engineered_with_geo",
+        "validation_f1": 0.6611420138494721,
+        "validation_recall": 0.7840603123317178,
+        "validation_average_precision": 0.702245895158345,
+        "validation_brier_score": 0.13381096661400604
+      }
+    ],
+    "selected_candidate_training_metrics": {
+      "accuracy": 0.8500409788081021,
+      "precision": 0.6421683606984624,
+      "recall": 0.9153046062407132,
+      "f1": 0.7547863378771634,
+      "balanced_accuracy": 0.8716705264976305,
+      "roc_auc": 0.9489819493252901,
+      "average_precision": 0.8667376273335148,
+      "brier_score": 0.09828319917181866,
+      "tn": 26445,
+      "fp": 5492,
+      "fn": 912,
+      "tp": 9856,
+      "confusion_matrix": [
+        [
+          26445,
+          5492
+        ],
+        [
+          912,
+          9856
+        ]
+      ],
+      "support": 42705
+    },
+    "selected_candidate_validation_metrics": {
+      "accuracy": 0.7908785203867171,
+      "precision": 0.571540726202159,
+      "recall": 0.7840603123317178,
+      "f1": 0.6611420138494721,
+      "balanced_accuracy": 0.7886684137416164,
+      "roc_auc": 0.8704950861604738,
+      "average_precision": 0.702245895158345,
+      "brier_score": 0.13381096661400604,
+      "tn": 8377,
+      "fp": 2183,
+      "fn": 802,
+      "tp": 2912,
+      "confusion_matrix": [
+        [
+          8377,
+          2183
+        ],
+        [
+          802,
+          2912
+        ]
+      ],
+      "support": 14274
+    },
+    "selected_candidate_default_threshold_validation_metrics": {
+      "accuracy": 0.8032786885245902,
+      "precision": 0.599911777679753,
+      "recall": 0.732364028002154,
+      "f1": 0.6595538312318138,
+      "balanced_accuracy": 0.7802918624859255,
+      "roc_auc": 0.8704950861604738,
+      "average_precision": 0.702245895158345,
+      "brier_score": 0.13381096661400604,
+      "tn": 8746,
+      "fp": 1814,
+      "fn": 994,
+      "tp": 2720,
+      "confusion_matrix": [
+        [
+          8746,
+          1814
+        ],
+        [
+          994,
+          2720
+        ]
+      ],
+      "support": 14274
+    },
+    "candidate_fit_seconds": 1.8089622000698
+  },
+  "final_evaluation": {
+    "final_model_training_metrics": {
+      "accuracy": 0.849607305936073,
+      "precision": 0.6375510204081632,
+      "recall": 0.9170703067664758,
+      "f1": 0.7521820261241197,
+      "balanced_accuracy": 0.8721622324611487,
+      "roc_auc": 0.9483506941656037,
+      "average_precision": 0.861896952127842,
+      "brier_score": 0.09874431717949565,
+      "tn": 34020,
+      "fp": 7104,
+      "fn": 1130,
+      "tp": 12496,
+      "confusion_matrix": [
+        [
+          34020,
+          7104
+        ],
+        [
+          1130,
+          12496
+        ]
+      ],
+      "support": 54750
+    },
+    "full_2024_validation_metrics": {
+      "accuracy": 0.7877049180327869,
+      "precision": 0.5609531129900077,
+      "recall": 0.7800342026507054,
+      "f1": 0.6525976929267638,
+      "balanced_accuracy": 0.7851866799481688,
+      "roc_auc": 0.8687985019580465,
+      "average_precision": 0.6897788126019349,
+      "brier_score": 0.1342610280375052,
+      "tn": 10766,
+      "fp": 2856,
+      "fn": 1029,
+      "tp": 3649,
+      "confusion_matrix": [
+        [
+          10766,
+          2856
+        ],
+        [
+          1029,
+          3649
+        ]
+      ],
+      "support": 18300
+    },
+    "untouched_2025_test_metrics": {
+      "accuracy": 0.7983561643835616,
+      "precision": 0.5782334384858044,
+      "recall": 0.7846746575342466,
+      "f1": 0.6658191064293498,
+      "balanced_accuracy": 0.7938692185888938,
+      "roc_auc": 0.8793977106146729,
+      "average_precision": 0.7106106565421856,
+      "brier_score": 0.12923288810867978,
+      "tn": 10904,
+      "fp": 2674,
+      "fn": 1006,
+      "tp": 3666,
+      "confusion_matrix": [
+        [
+          10904,
+          2674
+        ],
+        [
+          1006,
+          3666
+        ]
+      ],
+      "support": 18250
+    },
+    "geographical_generalization": {
+      "method": "Locations whose 25 km buffers overlap are grouped by connected components. A seeded 20% of these groups are excluded from candidate training and validation. A separate model with the selected configuration is fit only on 2021-2023 non-held-out locations.",
+      "heldout_group_names": [
+        "geo_group_04",
+        "geo_group_10",
+        "geo_group_18",
+        "geo_group_26",
+        "geo_group_30",
+        "geo_group_31",
+        "geo_group_37",
+        "geo_group_41",
+        "geo_group_43"
+      ],
+      "heldout_locations": [
+        {
+          "state": "Bihar",
+          "district": "Gaya"
+        },
+        {
+          "state": "Haryana",
+          "district": "Fatehabad"
+        },
+        {
+          "state": "Haryana",
+          "district": "Hisar"
+        },
+        {
+          "state": "Haryana",
+          "district": "Sirsa"
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Vidisha"
+        },
+        {
+          "state": "Punjab",
+          "district": "Ludhiana"
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Hanumangarh"
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Kota"
+        },
+        {
+          "state": "Telangana",
+          "district": "Warangal"
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Meerut"
+        },
+        {
+          "state": "West Bengal",
+          "district": "Bardhaman"
+        }
+      ],
+      "overlap_group_count": 45,
+      "overlapping_buffer_pairs": [
+        {
+          "state_a": "Haryana",
+          "district_a": "Fatehabad",
+          "state_b": "Haryana",
+          "district_b": "Hisar",
+          "center_distance_km": 47.812
+        },
+        {
+          "state_a": "Haryana",
+          "district_a": "Fatehabad",
+          "state_b": "Haryana",
+          "district_b": "Sirsa",
+          "center_distance_km": 41.33
+        },
+        {
+          "state_a": "Haryana",
+          "district_a": "Karnal",
+          "state_b": "Haryana",
+          "district_b": "Kurukshetra",
+          "center_distance_km": 33.598
+        },
+        {
+          "state_a": "Odisha",
+          "district_a": "Bargarh",
+          "state_b": "Odisha",
+          "district_b": "Sambalpur",
+          "center_distance_km": 39.728
+        },
+        {
+          "state_a": "Tamil Nadu",
+          "district_a": "Thanjavur",
+          "state_b": "Tamil Nadu",
+          "district_b": "Tiruchirappalli",
+          "center_distance_km": 48.458
+        }
+      ],
+      "spatial_model_training_rows": 42705,
+      "spatial_model_fit_seconds": 2.1490692000370473,
+      "results": {
+        "2024": {
+          "metrics": {
+            "accuracy": 0.7727272727272727,
+            "precision": 0.5220522052205221,
+            "recall": 0.6016597510373444,
+            "f1": 0.5590361445783133,
+            "balanced_accuracy": 0.7141218415539432,
+            "roc_auc": 0.8144010640402632,
+            "average_precision": 0.5479630193975961,
+            "brier_score": 0.1455543064494188,
+            "tn": 2531,
+            "fp": 531,
+            "fn": 384,
+            "tp": 580,
+            "confusion_matrix": [
+              [
+                2531,
+                531
+              ],
+              [
+                384,
+                580
+              ]
+            ],
+            "support": 4026
+          },
+          "rows": 4026,
+          "locations": 11
+        },
+        "2025": {
+          "metrics": {
+            "accuracy": 0.7788293897882939,
+            "precision": 0.5267452402538532,
+            "recall": 0.6135163674762407,
+            "f1": 0.5668292682926829,
+            "balanced_accuracy": 0.7216864757850565,
+            "roc_auc": 0.8215031617032584,
+            "average_precision": 0.5349819111221014,
+            "brier_score": 0.14429032680966747,
+            "tn": 2546,
+            "fp": 522,
+            "fn": 366,
+            "tp": 581,
+            "confusion_matrix": [
+              [
+                2546,
+                522
+              ],
+              [
+                366,
+                581
+              ]
+            ],
+            "support": 4015
+          },
+          "rows": 4015,
+          "locations": 11
+        }
+      },
+      "validation_by_feature_configuration": {
+        "original_with_geo": {
+          "model_name": "Random Forest Classifier",
+          "model_variant": "max_depth=20",
+          "validation_f1_on_non_heldout_locations": 0.6602626459143969,
+          "threshold_selected_on_non_heldout_validation": 0.503447222875543,
+          "heldout_2024_metrics": {
+            "accuracy": 0.7774465971187282,
+            "precision": 0.5364806866952789,
+            "recall": 0.5186721991701245,
+            "f1": 0.5274261603375527,
+            "balanced_accuracy": 0.6887939702578252,
+            "roc_auc": 0.8156806361475564,
+            "average_precision": 0.546204278258775,
+            "brier_score": 0.14537273055717,
+            "tn": 2630,
+            "fp": 432,
+            "fn": 464,
+            "tp": 500,
+            "confusion_matrix": [
+              [
+                2630,
+                432
+              ],
+              [
+                464,
+                500
+              ]
+            ],
+            "support": 4026
+          },
+          "heldout_2024_rows": 4026,
+          "heldout_2024_locations": 11
+        },
+        "original_without_geo": {
+          "model_name": "Random Forest Classifier",
+          "model_variant": "max_depth=12",
+          "validation_f1_on_non_heldout_locations": 0.5788969743393336,
+          "threshold_selected_on_non_heldout_validation": 0.43409441301884805,
+          "heldout_2024_metrics": {
+            "accuracy": 0.6689021361152508,
+            "precision": 0.4044536509580528,
+            "recall": 0.8101659751037344,
+            "f1": 0.5395509499136442,
+            "balanced_accuracy": 0.7172972266113056,
+            "roc_auc": 0.7929195316163059,
+            "average_precision": 0.5030156714028884,
+            "brier_score": 0.17959925885467226,
+            "tn": 1912,
+            "fp": 1150,
+            "fn": 183,
+            "tp": 781,
+            "confusion_matrix": [
+              [
+                1912,
+                1150
+              ],
+              [
+                183,
+                781
+              ]
+            ],
+            "support": 4026
+          },
+          "heldout_2024_rows": 4026,
+          "heldout_2024_locations": 11
+        },
+        "engineered_with_geo": {
+          "model_name": "Random Forest Classifier",
+          "model_variant": "max_depth=20",
+          "validation_f1_on_non_heldout_locations": 0.6611420138494721,
+          "threshold_selected_on_non_heldout_validation": 0.45268747679367394,
+          "heldout_2024_metrics": {
+            "accuracy": 0.7727272727272727,
+            "precision": 0.5220522052205221,
+            "recall": 0.6016597510373444,
+            "f1": 0.5590361445783133,
+            "balanced_accuracy": 0.7141218415539432,
+            "roc_auc": 0.8144010640402632,
+            "average_precision": 0.5479630193975961,
+            "brier_score": 0.1455543064494188,
+            "tn": 2531,
+            "fp": 531,
+            "fn": 384,
+            "tp": 580,
+            "confusion_matrix": [
+              [
+                2531,
+                531
+              ],
+              [
+                384,
+                580
+              ]
+            ],
+            "support": 4026
+          },
+          "heldout_2024_rows": 4026,
+          "heldout_2024_locations": 11
+        },
+        "engineered_without_geo": {
+          "model_name": "Random Forest Classifier",
+          "model_variant": "max_depth=12",
+          "validation_f1_on_non_heldout_locations": 0.5791220252204419,
+          "threshold_selected_on_non_heldout_validation": 0.41926593733998385,
+          "heldout_2024_metrics": {
+            "accuracy": 0.6718827620466965,
+            "precision": 0.40736896730669436,
+            "recall": 0.8143153526970954,
+            "f1": 0.5430646835005188,
+            "balanced_accuracy": 0.7206782511362682,
+            "roc_auc": 0.7885474061647122,
+            "average_precision": 0.49426923785809374,
+            "brier_score": 0.18135444747883572,
+            "tn": 1920,
+            "fp": 1142,
+            "fn": 179,
+            "tp": 785,
+            "confusion_matrix": [
+              [
+                1920,
+                1142
+              ],
+              [
+                179,
+                785
+              ]
+            ],
+            "support": 4026
+          },
+          "heldout_2024_rows": 4026,
+          "heldout_2024_locations": 11
+        }
+      }
+    }
+  },
+  "artifacts": {
+    "model": "ml\\risk_model.pkl",
+    "evaluation_csv": "ml\\risk_model_evaluation.csv",
+    "metadata_json": "ml\\risk_model_metadata.json"
+  },
+  "separate_process_smoke_test": {
+    "prediction": 1,
+    "probabilities": [
+      0.5285320721693444,
+      0.47146792783065566
+    ]
+  },
+  "software_versions": {
+    "python": "3.13.9",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scikit_learn": "1.10.0",
+    "joblib": "1.6.0"
+  },
+  "minimum_runtime_versions": {
+    "python": ">=3.10",
+    "numpy": ">=1.26",
+    "pandas": ">=2.0",
+    "scikit_learn": ">=1.4",
+    "joblib": ">=1.3"
+  },
+  "scientific_limitations": [
+    "The target is regional satellite-detected active-fire occurrence, not verified crop-residue fire.",
+    "No satellite detection does not guarantee that no fire occurred.",
+    "The 25 km matching radius is a prototype assumption.",
+    "Nearby location buffers can overlap and share detections.",
+    "ERA5 historical weather estimates can differ from live Open-Meteo forecast weather.",
+    "The model does not estimate whether an individual farmer's crop residue will accidentally ignite.",
+    "Coverage of 50 representative locations does not establish nationwide predictive reliability."
+  ]
+}

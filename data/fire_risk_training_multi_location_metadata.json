@@ -1,0 +1,3165 @@
+{
+  "run": {
+    "created_at_utc": "2026-12-17T14:18:56.339108+00:00",
+    "weather_input": "data\\raw\\weather_multi_location.csv",
+    "weather_loaded_at_utc": "2026-12-17T14:18:29.231830+00:00",
+    "output_csv": "data\\fire_risk_training_multi_location.csv",
+    "radius_km": 25.0,
+    "chunk_size": 150000
+  },
+  "acquisition_time": {
+    "source_field": "acq_time",
+    "format": "HHMM UTC; short numeric values are left-padded to four digits.",
+    "conversion": "Combine acq_date and acq_time as UTC, convert the timestamp to Asia/Kolkata, then use the local calendar date for matching.",
+    "reference": "https://go.nasa.gov/3sf3ALb",
+    "firms_api_documentation": "https://firms.modaps.eosdis.nasa.gov/api/area/"
+  },
+  "confidence_filtering": "No confidence categories were filtered; l, n, and h detections are retained.",
+  "location_coordinate_note": "Matches use the representative latitude/longitude in the weather CSV. Returned ERA5 grid coordinates remain in the output as separate columns.",
+  "radius_reasoning_and_limitations": "The initial 25 km radius is a prototype scale comparable to the nominal ERA5 0.25-degree grid spacing, not a fire-perimeter estimate. It can include unrelated regional activity, and overlapping circles can count one satellite detection for more than one location.",
+  "validation": {
+    "shape": [
+      91300,
+      15
+    ],
+    "columns": [
+      "date",
+      "state",
+      "district",
+      "latitude",
+      "longitude",
+      "temperature_max_c",
+      "temperature_min_c",
+      "rainfall_mm",
+      "wind_speed_max_kmh",
+      "humidity_mean_pct",
+      "weather_grid_latitude",
+      "weather_grid_longitude",
+      "month",
+      "fire_detection_count",
+      "fire_detected"
+    ],
+    "dtypes": {
+      "date": "str",
+      "state": "str",
+      "district": "str",
+      "latitude": "float64",
+      "longitude": "float64",
+      "temperature_max_c": "float64",
+      "temperature_min_c": "float64",
+      "rainfall_mm": "float64",
+      "wind_speed_max_kmh": "float64",
+      "humidity_mean_pct": "int64",
+      "weather_grid_latitude": "float64",
+      "weather_grid_longitude": "float64",
+      "month": "int64",
+      "fire_detection_count": "int64",
+      "fire_detected": "int64"
+    },
+    "locations": 50,
+    "states": 14,
+    "missing_values_per_column": {
+      "date": 0,
+      "state": 0,
+      "district": 0,
+      "latitude": 0,
+      "longitude": 0,
+      "temperature_max_c": 0,
+      "temperature_min_c": 0,
+      "rainfall_mm": 0,
+      "wind_speed_max_kmh": 0,
+      "humidity_mean_pct": 0,
+      "weather_grid_latitude": 0,
+      "weather_grid_longitude": 0,
+      "month": 0,
+      "fire_detection_count": 0,
+      "fire_detected": 0
+    },
+    "duplicate_location_date_rows": 0,
+    "date_coverage": {
+      "earliest": "2021-01-01",
+      "latest": "2025-12-31",
+      "unique_dates": 1826
+    },
+    "target_distribution": {
+      "overall": {
+        "zero": 68324,
+        "one": 22976
+      },
+      "by_location": [
+        {
+          "state": "Andhra Pradesh",
+          "district": "Guntur",
+          "zero": 1315,
+          "one": 511,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Kurnool",
+          "zero": 1341,
+          "one": 485,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Nellore",
+          "zero": 1561,
+          "one": 265,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Bihar",
+          "district": "Gaya",
+          "zero": 1630,
+          "one": 196,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Bihar",
+          "district": "Patna",
+          "zero": 1557,
+          "one": 269,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Bihar",
+          "district": "Purnea",
+          "zero": 1778,
+          "one": 48,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Bihar",
+          "district": "Rohtas",
+          "zero": 1208,
+          "one": 618,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Chhattisgarh",
+          "district": "Dhamtari",
+          "zero": 1268,
+          "one": 558,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Chhattisgarh",
+          "district": "Raipur",
+          "zero": 519,
+          "one": 1307,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Haryana",
+          "district": "Fatehabad",
+          "zero": 1434,
+          "one": 392,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Haryana",
+          "district": "Hisar",
+          "zero": 1211,
+          "one": 615,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Haryana",
+          "district": "Karnal",
+          "zero": 1278,
+          "one": 548,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Haryana",
+          "district": "Kurukshetra",
+          "zero": 1321,
+          "one": 505,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Haryana",
+          "district": "Sirsa",
+          "zero": 1460,
+          "one": 366,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Karnataka",
+          "district": "Davanagere",
+          "zero": 1454,
+          "one": 372,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Karnataka",
+          "district": "Mandya",
+          "zero": 1402,
+          "one": 424,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Karnataka",
+          "district": "Raichur",
+          "zero": 1209,
+          "one": 617,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Indore",
+          "zero": 1470,
+          "one": 356,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Sehore",
+          "zero": 1497,
+          "one": 329,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Ujjain",
+          "zero": 1548,
+          "one": 278,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Vidisha",
+          "zero": 1327,
+          "one": 499,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Akola",
+          "zero": 1653,
+          "one": 173,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Jalgaon",
+          "zero": 1404,
+          "one": 422,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Nagpur",
+          "zero": 793,
+          "one": 1033,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Nashik",
+          "zero": 1269,
+          "one": 557,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Odisha",
+          "district": "Bargarh",
+          "zero": 1296,
+          "one": 530,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Odisha",
+          "district": "Sambalpur",
+          "zero": 606,
+          "one": 1220,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Punjab",
+          "district": "Amritsar",
+          "zero": 1309,
+          "one": 517,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Punjab",
+          "district": "Bathinda",
+          "zero": 1385,
+          "one": 441,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Punjab",
+          "district": "Ludhiana",
+          "zero": 1202,
+          "one": 624,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Punjab",
+          "district": "Patiala",
+          "zero": 1335,
+          "one": 491,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Punjab",
+          "district": "Sangrur",
+          "zero": 1406,
+          "one": 420,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Bharatpur",
+          "zero": 1762,
+          "one": 64,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Hanumangarh",
+          "zero": 1448,
+          "one": 378,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Kota",
+          "zero": 1407,
+          "one": 419,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Sri Ganganagar",
+          "zero": 1642,
+          "one": 184,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Erode",
+          "zero": 1468,
+          "one": 358,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Thanjavur",
+          "zero": 1480,
+          "one": 346,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Tiruchirappalli",
+          "zero": 1557,
+          "one": 269,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Telangana",
+          "district": "Karimnagar",
+          "zero": 1334,
+          "one": 492,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Telangana",
+          "district": "Nizamabad",
+          "zero": 1063,
+          "one": 763,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Telangana",
+          "district": "Warangal",
+          "zero": 1302,
+          "one": 524,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Bareilly",
+          "zero": 1521,
+          "one": 305,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Gorakhpur",
+          "zero": 892,
+          "one": 934,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Lucknow",
+          "zero": 1613,
+          "one": 213,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Meerut",
+          "zero": 1396,
+          "one": 430,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Shahjahanpur",
+          "zero": 1234,
+          "one": 592,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "West Bengal",
+          "district": "Bardhaman",
+          "zero": 1500,
+          "one": 326,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "West Bengal",
+          "district": "Birbhum",
+          "zero": 1557,
+          "one": 269,
+          "locations_with_only_one_class": 0
+        },
+        {
+          "state": "West Bengal",
+          "district": "Murshidabad",
+          "zero": 1702,
+          "one": 124,
+          "locations_with_only_one_class": 0
+        }
+      ],
+      "by_year": [
+        {
+          "year": 2021,
+          "zero": 13878,
+          "one": 4372,
+          "rows": 18250
+        },
+        {
+          "year": 2022,
+          "zero": 13792,
+          "one": 4458,
+          "rows": 18250
+        },
+        {
+          "year": 2023,
+          "zero": 13454,
+          "one": 4796,
+          "rows": 18250
+        },
+        {
+          "year": 2024,
+          "zero": 13622,
+          "one": 4678,
+          "rows": 18300
+        },
+        {
+          "year": 2025,
+          "zero": 13578,
+          "one": 4672,
+          "rows": 18250
+        }
+      ],
+      "by_location_and_year": [
+        {
+          "state": "Andhra Pradesh",
+          "district": "Guntur",
+          "year": 2021,
+          "zero": 277,
+          "one": 88,
+          "rows": 365
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Guntur",
+          "year": 2022,
+          "zero": 282,
+          "one": 83,
+          "rows": 365
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Guntur",
+          "year": 2023,
+          "zero": 262,
+          "one": 103,
+          "rows": 365
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Guntur",
+          "year": 2024,
+          "zero": 247,
+          "one": 119,
+          "rows": 366
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Guntur",
+          "year": 2025,
+          "zero": 247,
+          "one": 118,
+          "rows": 365
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Kurnool",
+          "year": 2021,
+          "zero": 288,
+          "one": 77,
+          "rows": 365
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Kurnool",
+          "year": 2022,
+          "zero": 270,
+          "one": 95,
+          "rows": 365
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Kurnool",
+          "year": 2023,
+          "zero": 237,
+          "one": 128,
+          "rows": 365
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Kurnool",
+          "year": 2024,
+          "zero": 293,
+          "one": 73,
+          "rows": 366
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Kurnool",
+          "year": 2025,
+          "zero": 253,
+          "one": 112,
+          "rows": 365
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Nellore",
+          "year": 2021,
+          "zero": 338,
+          "one": 27,
+          "rows": 365
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Nellore",
+          "year": 2022,
+          "zero": 324,
+          "one": 41,
+          "rows": 365
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Nellore",
+          "year": 2023,
+          "zero": 288,
+          "one": 77,
+          "rows": 365
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Nellore",
+          "year": 2024,
+          "zero": 307,
+          "one": 59,
+          "rows": 366
+        },
+        {
+          "state": "Andhra Pradesh",
+          "district": "Nellore",
+          "year": 2025,
+          "zero": 304,
+          "one": 61,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Gaya",
+          "year": 2021,
+          "zero": 333,
+          "one": 32,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Gaya",
+          "year": 2022,
+          "zero": 323,
+          "one": 42,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Gaya",
+          "year": 2023,
+          "zero": 331,
+          "one": 34,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Gaya",
+          "year": 2024,
+          "zero": 326,
+          "one": 40,
+          "rows": 366
+        },
+        {
+          "state": "Bihar",
+          "district": "Gaya",
+          "year": 2025,
+          "zero": 317,
+          "one": 48,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Patna",
+          "year": 2021,
+          "zero": 326,
+          "one": 39,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Patna",
+          "year": 2022,
+          "zero": 322,
+          "one": 43,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Patna",
+          "year": 2023,
+          "zero": 301,
+          "one": 64,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Patna",
+          "year": 2024,
+          "zero": 296,
+          "one": 70,
+          "rows": 366
+        },
+        {
+          "state": "Bihar",
+          "district": "Patna",
+          "year": 2025,
+          "zero": 312,
+          "one": 53,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Purnea",
+          "year": 2021,
+          "zero": 364,
+          "one": 1,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Purnea",
+          "year": 2022,
+          "zero": 360,
+          "one": 5,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Purnea",
+          "year": 2023,
+          "zero": 348,
+          "one": 17,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Purnea",
+          "year": 2024,
+          "zero": 353,
+          "one": 13,
+          "rows": 366
+        },
+        {
+          "state": "Bihar",
+          "district": "Purnea",
+          "year": 2025,
+          "zero": 353,
+          "one": 12,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Rohtas",
+          "year": 2021,
+          "zero": 230,
+          "one": 135,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Rohtas",
+          "year": 2022,
+          "zero": 224,
+          "one": 141,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Rohtas",
+          "year": 2023,
+          "zero": 259,
+          "one": 106,
+          "rows": 365
+        },
+        {
+          "state": "Bihar",
+          "district": "Rohtas",
+          "year": 2024,
+          "zero": 258,
+          "one": 108,
+          "rows": 366
+        },
+        {
+          "state": "Bihar",
+          "district": "Rohtas",
+          "year": 2025,
+          "zero": 237,
+          "one": 128,
+          "rows": 365
+        },
+        {
+          "state": "Chhattisgarh",
+          "district": "Dhamtari",
+          "year": 2021,
+          "zero": 269,
+          "one": 96,
+          "rows": 365
+        },
+        {
+          "state": "Chhattisgarh",
+          "district": "Dhamtari",
+          "year": 2022,
+          "zero": 272,
+          "one": 93,
+          "rows": 365
+        },
+        {
+          "state": "Chhattisgarh",
+          "district": "Dhamtari",
+          "year": 2023,
+          "zero": 247,
+          "one": 118,
+          "rows": 365
+        },
+        {
+          "state": "Chhattisgarh",
+          "district": "Dhamtari",
+          "year": 2024,
+          "zero": 253,
+          "one": 113,
+          "rows": 366
+        },
+        {
+          "state": "Chhattisgarh",
+          "district": "Dhamtari",
+          "year": 2025,
+          "zero": 227,
+          "one": 138,
+          "rows": 365
+        },
+        {
+          "state": "Chhattisgarh",
+          "district": "Raipur",
+          "year": 2021,
+          "zero": 88,
+          "one": 277,
+          "rows": 365
+        },
+        {
+          "state": "Chhattisgarh",
+          "district": "Raipur",
+          "year": 2022,
+          "zero": 105,
+          "one": 260,
+          "rows": 365
+        },
+        {
+          "state": "Chhattisgarh",
+          "district": "Raipur",
+          "year": 2023,
+          "zero": 103,
+          "one": 262,
+          "rows": 365
+        },
+        {
+          "state": "Chhattisgarh",
+          "district": "Raipur",
+          "year": 2024,
+          "zero": 111,
+          "one": 255,
+          "rows": 366
+        },
+        {
+          "state": "Chhattisgarh",
+          "district": "Raipur",
+          "year": 2025,
+          "zero": 112,
+          "one": 253,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Fatehabad",
+          "year": 2021,
+          "zero": 285,
+          "one": 80,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Fatehabad",
+          "year": 2022,
+          "zero": 287,
+          "one": 78,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Fatehabad",
+          "year": 2023,
+          "zero": 277,
+          "one": 88,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Fatehabad",
+          "year": 2024,
+          "zero": 283,
+          "one": 83,
+          "rows": 366
+        },
+        {
+          "state": "Haryana",
+          "district": "Fatehabad",
+          "year": 2025,
+          "zero": 302,
+          "one": 63,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Hisar",
+          "year": 2021,
+          "zero": 220,
+          "one": 145,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Hisar",
+          "year": 2022,
+          "zero": 251,
+          "one": 114,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Hisar",
+          "year": 2023,
+          "zero": 248,
+          "one": 117,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Hisar",
+          "year": 2024,
+          "zero": 247,
+          "one": 119,
+          "rows": 366
+        },
+        {
+          "state": "Haryana",
+          "district": "Hisar",
+          "year": 2025,
+          "zero": 245,
+          "one": 120,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Karnal",
+          "year": 2021,
+          "zero": 236,
+          "one": 129,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Karnal",
+          "year": 2022,
+          "zero": 265,
+          "one": 100,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Karnal",
+          "year": 2023,
+          "zero": 251,
+          "one": 114,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Karnal",
+          "year": 2024,
+          "zero": 253,
+          "one": 113,
+          "rows": 366
+        },
+        {
+          "state": "Haryana",
+          "district": "Karnal",
+          "year": 2025,
+          "zero": 273,
+          "one": 92,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Kurukshetra",
+          "year": 2021,
+          "zero": 249,
+          "one": 116,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Kurukshetra",
+          "year": 2022,
+          "zero": 260,
+          "one": 105,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Kurukshetra",
+          "year": 2023,
+          "zero": 268,
+          "one": 97,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Kurukshetra",
+          "year": 2024,
+          "zero": 255,
+          "one": 111,
+          "rows": 366
+        },
+        {
+          "state": "Haryana",
+          "district": "Kurukshetra",
+          "year": 2025,
+          "zero": 289,
+          "one": 76,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Sirsa",
+          "year": 2021,
+          "zero": 289,
+          "one": 76,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Sirsa",
+          "year": 2022,
+          "zero": 291,
+          "one": 74,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Sirsa",
+          "year": 2023,
+          "zero": 288,
+          "one": 77,
+          "rows": 365
+        },
+        {
+          "state": "Haryana",
+          "district": "Sirsa",
+          "year": 2024,
+          "zero": 286,
+          "one": 80,
+          "rows": 366
+        },
+        {
+          "state": "Haryana",
+          "district": "Sirsa",
+          "year": 2025,
+          "zero": 306,
+          "one": 59,
+          "rows": 365
+        },
+        {
+          "state": "Karnataka",
+          "district": "Davanagere",
+          "year": 2021,
+          "zero": 300,
+          "one": 65,
+          "rows": 365
+        },
+        {
+          "state": "Karnataka",
+          "district": "Davanagere",
+          "year": 2022,
+          "zero": 295,
+          "one": 70,
+          "rows": 365
+        },
+        {
+          "state": "Karnataka",
+          "district": "Davanagere",
+          "year": 2023,
+          "zero": 272,
+          "one": 93,
+          "rows": 365
+        },
+        {
+          "state": "Karnataka",
+          "district": "Davanagere",
+          "year": 2024,
+          "zero": 303,
+          "one": 63,
+          "rows": 366
+        },
+        {
+          "state": "Karnataka",
+          "district": "Davanagere",
+          "year": 2025,
+          "zero": 284,
+          "one": 81,
+          "rows": 365
+        },
+        {
+          "state": "Karnataka",
+          "district": "Mandya",
+          "year": 2021,
+          "zero": 293,
+          "one": 72,
+          "rows": 365
+        },
+        {
+          "state": "Karnataka",
+          "district": "Mandya",
+          "year": 2022,
+          "zero": 301,
+          "one": 64,
+          "rows": 365
+        },
+        {
+          "state": "Karnataka",
+          "district": "Mandya",
+          "year": 2023,
+          "zero": 263,
+          "one": 102,
+          "rows": 365
+        },
+        {
+          "state": "Karnataka",
+          "district": "Mandya",
+          "year": 2024,
+          "zero": 266,
+          "one": 100,
+          "rows": 366
+        },
+        {
+          "state": "Karnataka",
+          "district": "Mandya",
+          "year": 2025,
+          "zero": 279,
+          "one": 86,
+          "rows": 365
+        },
+        {
+          "state": "Karnataka",
+          "district": "Raichur",
+          "year": 2021,
+          "zero": 256,
+          "one": 109,
+          "rows": 365
+        },
+        {
+          "state": "Karnataka",
+          "district": "Raichur",
+          "year": 2022,
+          "zero": 248,
+          "one": 117,
+          "rows": 365
+        },
+        {
+          "state": "Karnataka",
+          "district": "Raichur",
+          "year": 2023,
+          "zero": 248,
+          "one": 117,
+          "rows": 365
+        },
+        {
+          "state": "Karnataka",
+          "district": "Raichur",
+          "year": 2024,
+          "zero": 245,
+          "one": 121,
+          "rows": 366
+        },
+        {
+          "state": "Karnataka",
+          "district": "Raichur",
+          "year": 2025,
+          "zero": 212,
+          "one": 153,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Indore",
+          "year": 2021,
+          "zero": 293,
+          "one": 72,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Indore",
+          "year": 2022,
+          "zero": 295,
+          "one": 70,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Indore",
+          "year": 2023,
+          "zero": 294,
+          "one": 71,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Indore",
+          "year": 2024,
+          "zero": 297,
+          "one": 69,
+          "rows": 366
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Indore",
+          "year": 2025,
+          "zero": 291,
+          "one": 74,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Sehore",
+          "year": 2021,
+          "zero": 304,
+          "one": 61,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Sehore",
+          "year": 2022,
+          "zero": 289,
+          "one": 76,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Sehore",
+          "year": 2023,
+          "zero": 296,
+          "one": 69,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Sehore",
+          "year": 2024,
+          "zero": 304,
+          "one": 62,
+          "rows": 366
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Sehore",
+          "year": 2025,
+          "zero": 304,
+          "one": 61,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Ujjain",
+          "year": 2021,
+          "zero": 314,
+          "one": 51,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Ujjain",
+          "year": 2022,
+          "zero": 308,
+          "one": 57,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Ujjain",
+          "year": 2023,
+          "zero": 310,
+          "one": 55,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Ujjain",
+          "year": 2024,
+          "zero": 304,
+          "one": 62,
+          "rows": 366
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Ujjain",
+          "year": 2025,
+          "zero": 312,
+          "one": 53,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Vidisha",
+          "year": 2021,
+          "zero": 253,
+          "one": 112,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Vidisha",
+          "year": 2022,
+          "zero": 257,
+          "one": 108,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Vidisha",
+          "year": 2023,
+          "zero": 274,
+          "one": 91,
+          "rows": 365
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Vidisha",
+          "year": 2024,
+          "zero": 271,
+          "one": 95,
+          "rows": 366
+        },
+        {
+          "state": "Madhya Pradesh",
+          "district": "Vidisha",
+          "year": 2025,
+          "zero": 272,
+          "one": 93,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Akola",
+          "year": 2021,
+          "zero": 323,
+          "one": 42,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Akola",
+          "year": 2022,
+          "zero": 339,
+          "one": 26,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Akola",
+          "year": 2023,
+          "zero": 330,
+          "one": 35,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Akola",
+          "year": 2024,
+          "zero": 328,
+          "one": 38,
+          "rows": 366
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Akola",
+          "year": 2025,
+          "zero": 333,
+          "one": 32,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Jalgaon",
+          "year": 2021,
+          "zero": 282,
+          "one": 83,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Jalgaon",
+          "year": 2022,
+          "zero": 269,
+          "one": 96,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Jalgaon",
+          "year": 2023,
+          "zero": 272,
+          "one": 93,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Jalgaon",
+          "year": 2024,
+          "zero": 295,
+          "one": 71,
+          "rows": 366
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Jalgaon",
+          "year": 2025,
+          "zero": 286,
+          "one": 79,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Nagpur",
+          "year": 2021,
+          "zero": 211,
+          "one": 154,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Nagpur",
+          "year": 2022,
+          "zero": 141,
+          "one": 224,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Nagpur",
+          "year": 2023,
+          "zero": 134,
+          "one": 231,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Nagpur",
+          "year": 2024,
+          "zero": 158,
+          "one": 208,
+          "rows": 366
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Nagpur",
+          "year": 2025,
+          "zero": 149,
+          "one": 216,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Nashik",
+          "year": 2021,
+          "zero": 279,
+          "one": 86,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Nashik",
+          "year": 2022,
+          "zero": 246,
+          "one": 119,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Nashik",
+          "year": 2023,
+          "zero": 254,
+          "one": 111,
+          "rows": 365
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Nashik",
+          "year": 2024,
+          "zero": 247,
+          "one": 119,
+          "rows": 366
+        },
+        {
+          "state": "Maharashtra",
+          "district": "Nashik",
+          "year": 2025,
+          "zero": 243,
+          "one": 122,
+          "rows": 365
+        },
+        {
+          "state": "Odisha",
+          "district": "Bargarh",
+          "year": 2021,
+          "zero": 266,
+          "one": 99,
+          "rows": 365
+        },
+        {
+          "state": "Odisha",
+          "district": "Bargarh",
+          "year": 2022,
+          "zero": 262,
+          "one": 103,
+          "rows": 365
+        },
+        {
+          "state": "Odisha",
+          "district": "Bargarh",
+          "year": 2023,
+          "zero": 238,
+          "one": 127,
+          "rows": 365
+        },
+        {
+          "state": "Odisha",
+          "district": "Bargarh",
+          "year": 2024,
+          "zero": 284,
+          "one": 82,
+          "rows": 366
+        },
+        {
+          "state": "Odisha",
+          "district": "Bargarh",
+          "year": 2025,
+          "zero": 246,
+          "one": 119,
+          "rows": 365
+        },
+        {
+          "state": "Odisha",
+          "district": "Sambalpur",
+          "year": 2021,
+          "zero": 148,
+          "one": 217,
+          "rows": 365
+        },
+        {
+          "state": "Odisha",
+          "district": "Sambalpur",
+          "year": 2022,
+          "zero": 126,
+          "one": 239,
+          "rows": 365
+        },
+        {
+          "state": "Odisha",
+          "district": "Sambalpur",
+          "year": 2023,
+          "zero": 95,
+          "one": 270,
+          "rows": 365
+        },
+        {
+          "state": "Odisha",
+          "district": "Sambalpur",
+          "year": 2024,
+          "zero": 128,
+          "one": 238,
+          "rows": 366
+        },
+        {
+          "state": "Odisha",
+          "district": "Sambalpur",
+          "year": 2025,
+          "zero": 109,
+          "one": 256,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Amritsar",
+          "year": 2021,
+          "zero": 267,
+          "one": 98,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Amritsar",
+          "year": 2022,
+          "zero": 262,
+          "one": 103,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Amritsar",
+          "year": 2023,
+          "zero": 268,
+          "one": 97,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Amritsar",
+          "year": 2024,
+          "zero": 260,
+          "one": 106,
+          "rows": 366
+        },
+        {
+          "state": "Punjab",
+          "district": "Amritsar",
+          "year": 2025,
+          "zero": 252,
+          "one": 113,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Bathinda",
+          "year": 2021,
+          "zero": 294,
+          "one": 71,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Bathinda",
+          "year": 2022,
+          "zero": 282,
+          "one": 83,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Bathinda",
+          "year": 2023,
+          "zero": 283,
+          "one": 82,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Bathinda",
+          "year": 2024,
+          "zero": 248,
+          "one": 118,
+          "rows": 366
+        },
+        {
+          "state": "Punjab",
+          "district": "Bathinda",
+          "year": 2025,
+          "zero": 278,
+          "one": 87,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Ludhiana",
+          "year": 2021,
+          "zero": 223,
+          "one": 142,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Ludhiana",
+          "year": 2022,
+          "zero": 230,
+          "one": 135,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Ludhiana",
+          "year": 2023,
+          "zero": 236,
+          "one": 129,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Ludhiana",
+          "year": 2024,
+          "zero": 248,
+          "one": 118,
+          "rows": 366
+        },
+        {
+          "state": "Punjab",
+          "district": "Ludhiana",
+          "year": 2025,
+          "zero": 265,
+          "one": 100,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Patiala",
+          "year": 2021,
+          "zero": 258,
+          "one": 107,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Patiala",
+          "year": 2022,
+          "zero": 274,
+          "one": 91,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Patiala",
+          "year": 2023,
+          "zero": 268,
+          "one": 97,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Patiala",
+          "year": 2024,
+          "zero": 268,
+          "one": 98,
+          "rows": 366
+        },
+        {
+          "state": "Punjab",
+          "district": "Patiala",
+          "year": 2025,
+          "zero": 267,
+          "one": 98,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Sangrur",
+          "year": 2021,
+          "zero": 286,
+          "one": 79,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Sangrur",
+          "year": 2022,
+          "zero": 279,
+          "one": 86,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Sangrur",
+          "year": 2023,
+          "zero": 272,
+          "one": 93,
+          "rows": 365
+        },
+        {
+          "state": "Punjab",
+          "district": "Sangrur",
+          "year": 2024,
+          "zero": 279,
+          "one": 87,
+          "rows": 366
+        },
+        {
+          "state": "Punjab",
+          "district": "Sangrur",
+          "year": 2025,
+          "zero": 290,
+          "one": 75,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Bharatpur",
+          "year": 2021,
+          "zero": 355,
+          "one": 10,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Bharatpur",
+          "year": 2022,
+          "zero": 354,
+          "one": 11,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Bharatpur",
+          "year": 2023,
+          "zero": 353,
+          "one": 12,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Bharatpur",
+          "year": 2024,
+          "zero": 356,
+          "one": 10,
+          "rows": 366
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Bharatpur",
+          "year": 2025,
+          "zero": 344,
+          "one": 21,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Hanumangarh",
+          "year": 2021,
+          "zero": 286,
+          "one": 79,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Hanumangarh",
+          "year": 2022,
+          "zero": 302,
+          "one": 63,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Hanumangarh",
+          "year": 2023,
+          "zero": 288,
+          "one": 77,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Hanumangarh",
+          "year": 2024,
+          "zero": 286,
+          "one": 80,
+          "rows": 366
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Hanumangarh",
+          "year": 2025,
+          "zero": 286,
+          "one": 79,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Kota",
+          "year": 2021,
+          "zero": 292,
+          "one": 73,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Kota",
+          "year": 2022,
+          "zero": 295,
+          "one": 70,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Kota",
+          "year": 2023,
+          "zero": 279,
+          "one": 86,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Kota",
+          "year": 2024,
+          "zero": 285,
+          "one": 81,
+          "rows": 366
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Kota",
+          "year": 2025,
+          "zero": 256,
+          "one": 109,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Sri Ganganagar",
+          "year": 2021,
+          "zero": 332,
+          "one": 33,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Sri Ganganagar",
+          "year": 2022,
+          "zero": 334,
+          "one": 31,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Sri Ganganagar",
+          "year": 2023,
+          "zero": 342,
+          "one": 23,
+          "rows": 365
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Sri Ganganagar",
+          "year": 2024,
+          "zero": 315,
+          "one": 51,
+          "rows": 366
+        },
+        {
+          "state": "Rajasthan",
+          "district": "Sri Ganganagar",
+          "year": 2025,
+          "zero": 319,
+          "one": 46,
+          "rows": 365
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Erode",
+          "year": 2021,
+          "zero": 301,
+          "one": 64,
+          "rows": 365
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Erode",
+          "year": 2022,
+          "zero": 310,
+          "one": 55,
+          "rows": 365
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Erode",
+          "year": 2023,
+          "zero": 280,
+          "one": 85,
+          "rows": 365
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Erode",
+          "year": 2024,
+          "zero": 278,
+          "one": 88,
+          "rows": 366
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Erode",
+          "year": 2025,
+          "zero": 299,
+          "one": 66,
+          "rows": 365
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Thanjavur",
+          "year": 2021,
+          "zero": 241,
+          "one": 124,
+          "rows": 365
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Thanjavur",
+          "year": 2022,
+          "zero": 290,
+          "one": 75,
+          "rows": 365
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Thanjavur",
+          "year": 2023,
+          "zero": 308,
+          "one": 57,
+          "rows": 365
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Thanjavur",
+          "year": 2024,
+          "zero": 308,
+          "one": 58,
+          "rows": 366
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Thanjavur",
+          "year": 2025,
+          "zero": 333,
+          "one": 32,
+          "rows": 365
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Tiruchirappalli",
+          "year": 2021,
+          "zero": 323,
+          "one": 42,
+          "rows": 365
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Tiruchirappalli",
+          "year": 2022,
+          "zero": 323,
+          "one": 42,
+          "rows": 365
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Tiruchirappalli",
+          "year": 2023,
+          "zero": 298,
+          "one": 67,
+          "rows": 365
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Tiruchirappalli",
+          "year": 2024,
+          "zero": 291,
+          "one": 75,
+          "rows": 366
+        },
+        {
+          "state": "Tamil Nadu",
+          "district": "Tiruchirappalli",
+          "year": 2025,
+          "zero": 322,
+          "one": 43,
+          "rows": 365
+        },
+        {
+          "state": "Telangana",
+          "district": "Karimnagar",
+          "year": 2021,
+          "zero": 265,
+          "one": 100,
+          "rows": 365
+        },
+        {
+          "state": "Telangana",
+          "district": "Karimnagar",
+          "year": 2022,
+          "zero": 257,
+          "one": 108,
+          "rows": 365
+        },
+        {
+          "state": "Telangana",
+          "district": "Karimnagar",
+          "year": 2023,
+          "zero": 261,
+          "one": 104,
+          "rows": 365
+        },
+        {
+          "state": "Telangana",
+          "district": "Karimnagar",
+          "year": 2024,
+          "zero": 275,
+          "one": 91,
+          "rows": 366
+        },
+        {
+          "state": "Telangana",
+          "district": "Karimnagar",
+          "year": 2025,
+          "zero": 276,
+          "one": 89,
+          "rows": 365
+        },
+        {
+          "state": "Telangana",
+          "district": "Nizamabad",
+          "year": 2021,
+          "zero": 197,
+          "one": 168,
+          "rows": 365
+        },
+        {
+          "state": "Telangana",
+          "district": "Nizamabad",
+          "year": 2022,
+          "zero": 213,
+          "one": 152,
+          "rows": 365
+        },
+        {
+          "state": "Telangana",
+          "district": "Nizamabad",
+          "year": 2023,
+          "zero": 205,
+          "one": 160,
+          "rows": 365
+        },
+        {
+          "state": "Telangana",
+          "district": "Nizamabad",
+          "year": 2024,
+          "zero": 236,
+          "one": 130,
+          "rows": 366
+        },
+        {
+          "state": "Telangana",
+          "district": "Nizamabad",
+          "year": 2025,
+          "zero": 212,
+          "one": 153,
+          "rows": 365
+        },
+        {
+          "state": "Telangana",
+          "district": "Warangal",
+          "year": 2021,
+          "zero": 280,
+          "one": 85,
+          "rows": 365
+        },
+        {
+          "state": "Telangana",
+          "district": "Warangal",
+          "year": 2022,
+          "zero": 250,
+          "one": 115,
+          "rows": 365
+        },
+        {
+          "state": "Telangana",
+          "district": "Warangal",
+          "year": 2023,
+          "zero": 260,
+          "one": 105,
+          "rows": 365
+        },
+        {
+          "state": "Telangana",
+          "district": "Warangal",
+          "year": 2024,
+          "zero": 260,
+          "one": 106,
+          "rows": 366
+        },
+        {
+          "state": "Telangana",
+          "district": "Warangal",
+          "year": 2025,
+          "zero": 252,
+          "one": 113,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Bareilly",
+          "year": 2021,
+          "zero": 298,
+          "one": 67,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Bareilly",
+          "year": 2022,
+          "zero": 306,
+          "one": 59,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Bareilly",
+          "year": 2023,
+          "zero": 305,
+          "one": 60,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Bareilly",
+          "year": 2024,
+          "zero": 299,
+          "one": 67,
+          "rows": 366
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Bareilly",
+          "year": 2025,
+          "zero": 313,
+          "one": 52,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Gorakhpur",
+          "year": 2021,
+          "zero": 273,
+          "one": 92,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Gorakhpur",
+          "year": 2022,
+          "zero": 154,
+          "one": 211,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Gorakhpur",
+          "year": 2023,
+          "zero": 152,
+          "one": 213,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Gorakhpur",
+          "year": 2024,
+          "zero": 145,
+          "one": 221,
+          "rows": 366
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Gorakhpur",
+          "year": 2025,
+          "zero": 168,
+          "one": 197,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Lucknow",
+          "year": 2021,
+          "zero": 322,
+          "one": 43,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Lucknow",
+          "year": 2022,
+          "zero": 329,
+          "one": 36,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Lucknow",
+          "year": 2023,
+          "zero": 329,
+          "one": 36,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Lucknow",
+          "year": 2024,
+          "zero": 319,
+          "one": 47,
+          "rows": 366
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Lucknow",
+          "year": 2025,
+          "zero": 314,
+          "one": 51,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Meerut",
+          "year": 2021,
+          "zero": 264,
+          "one": 101,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Meerut",
+          "year": 2022,
+          "zero": 291,
+          "one": 74,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Meerut",
+          "year": 2023,
+          "zero": 275,
+          "one": 90,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Meerut",
+          "year": 2024,
+          "zero": 288,
+          "one": 78,
+          "rows": 366
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Meerut",
+          "year": 2025,
+          "zero": 278,
+          "one": 87,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Shahjahanpur",
+          "year": 2021,
+          "zero": 243,
+          "one": 122,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Shahjahanpur",
+          "year": 2022,
+          "zero": 247,
+          "one": 118,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Shahjahanpur",
+          "year": 2023,
+          "zero": 260,
+          "one": 105,
+          "rows": 365
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Shahjahanpur",
+          "year": 2024,
+          "zero": 248,
+          "one": 118,
+          "rows": 366
+        },
+        {
+          "state": "Uttar Pradesh",
+          "district": "Shahjahanpur",
+          "year": 2025,
+          "zero": 236,
+          "one": 129,
+          "rows": 365
+        },
+        {
+          "state": "West Bengal",
+          "district": "Bardhaman",
+          "year": 2021,
+          "zero": 308,
+          "one": 57,
+          "rows": 365
+        },
+        {
+          "state": "West Bengal",
+          "district": "Bardhaman",
+          "year": 2022,
+          "zero": 316,
+          "one": 49,
+          "rows": 365
+        },
+        {
+          "state": "West Bengal",
+          "district": "Bardhaman",
+          "year": 2023,
+          "zero": 305,
+          "one": 60,
+          "rows": 365
+        },
+        {
+          "state": "West Bengal",
+          "district": "Bardhaman",
+          "year": 2024,
+          "zero": 282,
+          "one": 84,
+          "rows": 366
+        },
+        {
+          "state": "West Bengal",
+          "district": "Bardhaman",
+          "year": 2025,
+          "zero": 289,
+          "one": 76,
+          "rows": 365
+        },
+        {
+          "state": "West Bengal",
+          "district": "Birbhum",
+          "year": 2021,
+          "zero": 318,
+          "one": 47,
+          "rows": 365
+        },
+        {
+          "state": "West Bengal",
+          "district": "Birbhum",
+          "year": 2022,
+          "zero": 333,
+          "one": 32,
+          "rows": 365
+        },
+        {
+          "state": "West Bengal",
+          "district": "Birbhum",
+          "year": 2023,
+          "zero": 302,
+          "one": 63,
+          "rows": 365
+        },
+        {
+          "state": "West Bengal",
+          "district": "Birbhum",
+          "year": 2024,
+          "zero": 312,
+          "one": 54,
+          "rows": 366
+        },
+        {
+          "state": "West Bengal",
+          "district": "Birbhum",
+          "year": 2025,
+          "zero": 292,
+          "one": 73,
+          "rows": 365
+        },
+        {
+          "state": "West Bengal",
+          "district": "Murshidabad",
+          "year": 2021,
+          "zero": 338,
+          "one": 27,
+          "rows": 365
+        },
+        {
+          "state": "West Bengal",
+          "district": "Murshidabad",
+          "year": 2022,
+          "zero": 349,
+          "one": 16,
+          "rows": 365
+        },
+        {
+          "state": "West Bengal",
+          "district": "Murshidabad",
+          "year": 2023,
+          "zero": 337,
+          "one": 28,
+          "rows": 365
+        },
+        {
+          "state": "West Bengal",
+          "district": "Murshidabad",
+          "year": 2024,
+          "zero": 338,
+          "one": 28,
+          "rows": 366
+        },
+        {
+          "state": "West Bengal",
+          "district": "Murshidabad",
+          "year": 2025,
+          "zero": 340,
+          "one": 25,
+          "rows": 365
+        }
+      ],
+      "locations_with_only_one_target_class": []
+    },
+    "fire_detection_matching": {
+      "input_files": [
+        {
+          "file": "viirs-snpp_2021_India.csv",
+          "columns": [
+            "latitude",
+            "longitude",
+            "bright_ti4",
+            "scan",
+            "track",
+            "acq_date",
+            "acq_time",
+            "satellite",
+            "instrument",
+            "confidence",
+            "version",
+            "bright_ti5",
+            "frp",
+            "daynight",
+            "type"
+          ],
+          "row_count": 771938,
+          "dtypes": {
+            "latitude": "float64",
+            "longitude": "float64",
+            "bright_ti4": "float64",
+            "scan": "float64",
+            "track": "float64",
+            "acq_date": "str",
+            "acq_time": "int64",
+            "satellite": "str",
+            "instrument": "str",
+            "confidence": "str",
+            "version": "int64",
+            "bright_ti5": "float64",
+            "frp": "float64",
+            "daynight": "str",
+            "type": "int64"
+          },
+          "missing_values": {
+            "latitude": 0,
+            "longitude": 0,
+            "bright_ti4": 0,
+            "scan": 0,
+            "track": 0,
+            "acq_date": 0,
+            "acq_time": 0,
+            "satellite": 0,
+            "instrument": 0,
+            "confidence": 0,
+            "version": 0,
+            "bright_ti5": 0,
+            "frp": 0,
+            "daynight": 0,
+            "type": 0
+          },
+          "latitude_min": 6.92374,
+          "latitude_max": 34.68257,
+          "longitude_min": 68.56957,
+          "longitude_max": 97.09876,
+          "acq_date_min": "2021-01-01",
+          "acq_date_max": "2021-12-31",
+          "invalid_acq_date_rows": 0,
+          "invalid_acq_time_rows": 0,
+          "acq_time_min": 537,
+          "acq_time_max": 2203,
+          "acq_time_digit_counts": {
+            "3": 530853,
+            "4": 241085
+          },
+          "acq_time_samples": [
+            731,
+            731,
+            732,
+            732,
+            732,
+            732,
+            732,
+            732,
+            732,
+            732,
+            732,
+            732
+          ],
+          "acq_date_samples": [
+            "2021-01-01",
+            "2021-01-01",
+            "2021-01-01",
+            "2021-01-01",
+            "2021-01-01"
+          ],
+          "timezone_date_shift_rows": 240835,
+          "confidence_counts": {
+            "n": 621595,
+            "l": 126949,
+            "h": 23394
+          },
+          "metadata_values": {
+            "satellite": [
+              "N"
+            ],
+            "instrument": [
+              "VIIRS"
+            ],
+            "version": [
+              "2"
+            ],
+            "daynight": [
+              "D",
+              "N"
+            ],
+            "type": [
+              "0",
+              "2",
+              "3"
+            ]
+          },
+          "matched_source_rows": 42477,
+          "exact_duplicate_matched_rows_removed": 0
+        },
+        {
+          "file": "viirs-snpp_2022_India.csv",
+          "columns": [
+            "latitude",
+            "longitude",
+            "bright_ti4",
+            "scan",
+            "track",
+            "acq_date",
+            "acq_time",
+            "satellite",
+            "instrument",
+            "confidence",
+            "version",
+            "bright_ti5",
+            "frp",
+            "daynight",
+            "type"
+          ],
+          "row_count": 591594,
+          "dtypes": {
+            "latitude": "float64",
+            "longitude": "float64",
+            "bright_ti4": "float64",
+            "scan": "float64",
+            "track": "float64",
+            "acq_date": "str",
+            "acq_time": "int64",
+            "satellite": "str",
+            "instrument": "str",
+            "confidence": "str",
+            "version": "int64",
+            "bright_ti5": "float64",
+            "frp": "float64",
+            "daynight": "str",
+            "type": "int64"
+          },
+          "missing_values": {
+            "latitude": 0,
+            "longitude": 0,
+            "bright_ti4": 0,
+            "scan": 0,
+            "track": 0,
+            "acq_date": 0,
+            "acq_time": 0,
+            "satellite": 0,
+            "instrument": 0,
+            "confidence": 0,
+            "version": 0,
+            "bright_ti5": 0,
+            "frp": 0,
+            "daynight": 0,
+            "type": 0
+          },
+          "latitude_min": 8.0811,
+          "latitude_max": 34.64486,
+          "longitude_min": 68.51766,
+          "longitude_max": 97.08237,
+          "acq_date_min": "2022-01-01",
+          "acq_date_max": "2022-12-31",
+          "invalid_acq_date_rows": 0,
+          "invalid_acq_time_rows": 0,
+          "acq_time_min": 537,
+          "acq_time_max": 2203,
+          "acq_time_digit_counts": {
+            "3": 420696,
+            "4": 170898
+          },
+          "acq_time_samples": [
+            650,
+            650,
+            650,
+            650,
+            650,
+            651,
+            651,
+            651,
+            651,
+            651,
+            651,
+            651
+          ],
+          "acq_date_samples": [
+            "2022-01-01",
+            "2022-01-01",
+            "2022-01-01",
+            "2022-01-01",
+            "2022-01-01"
+          ],
+          "timezone_date_shift_rows": 170786,
+          "confidence_counts": {
+            "n": 469216,
+            "l": 103928,
+            "h": 18450
+          },
+          "metadata_values": {
+            "satellite": [
+              "N"
+            ],
+            "instrument": [
+              "VIIRS"
+            ],
+            "version": [
+              "2"
+            ],
+            "daynight": [
+              "D",
+              "N"
+            ],
+            "type": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "matched_source_rows": 35983,
+          "exact_duplicate_matched_rows_removed": 0
+        },
+        {
+          "file": "viirs-snpp_2023_India.csv",
+          "columns": [
+            "latitude",
+            "longitude",
+            "bright_ti4",
+            "scan",
+            "track",
+            "acq_date",
+            "acq_time",
+            "satellite",
+            "instrument",
+            "confidence",
+            "version",
+            "bright_ti5",
+            "frp",
+            "daynight",
+            "type"
+          ],
+          "row_count": 579733,
+          "dtypes": {
+            "latitude": "float64",
+            "longitude": "float64",
+            "bright_ti4": "float64",
+            "scan": "float64",
+            "track": "float64",
+            "acq_date": "str",
+            "acq_time": "int64",
+            "satellite": "str",
+            "instrument": "str",
+            "confidence": "str",
+            "version": "int64",
+            "bright_ti5": "float64",
+            "frp": "float64",
+            "daynight": "str",
+            "type": "int64"
+          },
+          "missing_values": {
+            "latitude": 0,
+            "longitude": 0,
+            "bright_ti4": 0,
+            "scan": 0,
+            "track": 0,
+            "acq_date": 0,
+            "acq_time": 0,
+            "satellite": 0,
+            "instrument": 0,
+            "confidence": 0,
+            "version": 0,
+            "bright_ti5": 0,
+            "frp": 0,
+            "daynight": 0,
+            "type": 0
+          },
+          "latitude_min": 8.04682,
+          "latitude_max": 35.11223,
+          "longitude_min": 68.50764,
+          "longitude_max": 97.21292,
+          "acq_date_min": "2023-01-01",
+          "acq_date_max": "2023-12-31",
+          "invalid_acq_date_rows": 0,
+          "invalid_acq_time_rows": 0,
+          "acq_time_min": 537,
+          "acq_time_max": 2158,
+          "acq_time_digit_counts": {
+            "3": 412799,
+            "4": 166934
+          },
+          "acq_time_samples": [
+            745,
+            745,
+            745,
+            745,
+            745,
+            745,
+            745,
+            745,
+            745,
+            746,
+            746,
+            746
+          ],
+          "acq_date_samples": [
+            "2023-01-01",
+            "2023-01-01",
+            "2023-01-01",
+            "2023-01-01",
+            "2023-01-01"
+          ],
+          "timezone_date_shift_rows": 166835,
+          "confidence_counts": {
+            "n": 467210,
+            "l": 98752,
+            "h": 13771
+          },
+          "metadata_values": {
+            "satellite": [
+              "N"
+            ],
+            "instrument": [
+              "VIIRS"
+            ],
+            "version": [
+              "2"
+            ],
+            "daynight": [
+              "D",
+              "N"
+            ],
+            "type": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "matched_source_rows": 32761,
+          "exact_duplicate_matched_rows_removed": 0
+        },
+        {
+          "file": "viirs-snpp_2024_India.csv",
+          "columns": [
+            "latitude",
+            "longitude",
+            "bright_ti4",
+            "scan",
+            "track",
+            "acq_date",
+            "acq_time",
+            "satellite",
+            "instrument",
+            "confidence",
+            "version",
+            "bright_ti5",
+            "frp",
+            "daynight",
+            "type"
+          ],
+          "row_count": 552312,
+          "dtypes": {
+            "latitude": "float64",
+            "longitude": "float64",
+            "bright_ti4": "float64",
+            "scan": "float64",
+            "track": "float64",
+            "acq_date": "str",
+            "acq_time": "int64",
+            "satellite": "str",
+            "instrument": "str",
+            "confidence": "str",
+            "version": "int64",
+            "bright_ti5": "float64",
+            "frp": "float64",
+            "daynight": "str",
+            "type": "int64"
+          },
+          "missing_values": {
+            "latitude": 0,
+            "longitude": 0,
+            "bright_ti4": 0,
+            "scan": 0,
+            "track": 0,
+            "acq_date": 0,
+            "acq_time": 0,
+            "satellite": 0,
+            "instrument": 0,
+            "confidence": 0,
+            "version": 0,
+            "bright_ti5": 0,
+            "frp": 0,
+            "daynight": 0,
+            "type": 0
+          },
+          "latitude_min": 8.11032,
+          "latitude_max": 34.68065,
+          "longitude_min": 68.50782,
+          "longitude_max": 97.07681,
+          "acq_date_min": "2024-01-01",
+          "acq_date_max": "2024-12-31",
+          "invalid_acq_date_rows": 0,
+          "invalid_acq_time_rows": 0,
+          "acq_time_min": 536,
+          "acq_time_max": 2159,
+          "acq_time_digit_counts": {
+            "3": 395587,
+            "4": 156725
+          },
+          "acq_time_samples": [
+            702,
+            702,
+            702,
+            702,
+            702,
+            702,
+            702,
+            702,
+            702,
+            702,
+            702,
+            702
+          ],
+          "acq_date_samples": [
+            "2024-01-01",
+            "2024-01-01",
+            "2024-01-01",
+            "2024-01-01",
+            "2024-01-01"
+          ],
+          "timezone_date_shift_rows": 156630,
+          "confidence_counts": {
+            "n": 435018,
+            "l": 103437,
+            "h": 13857
+          },
+          "metadata_values": {
+            "satellite": [
+              "N"
+            ],
+            "instrument": [
+              "VIIRS"
+            ],
+            "version": [
+              "2"
+            ],
+            "daynight": [
+              "D",
+              "N"
+            ],
+            "type": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "matched_source_rows": 28497,
+          "exact_duplicate_matched_rows_removed": 0
+        },
+        {
+          "file": "viirs-snpp_2025_India.csv",
+          "columns": [
+            "latitude",
+            "longitude",
+            "bright_ti4",
+            "scan",
+            "track",
+            "acq_date",
+            "acq_time",
+            "satellite",
+            "instrument",
+            "confidence",
+            "version",
+            "bright_ti5",
+            "frp",
+            "daynight",
+            "type"
+          ],
+          "row_count": 646376,
+          "dtypes": {
+            "latitude": "float64",
+            "longitude": "float64",
+            "bright_ti4": "float64",
+            "scan": "float64",
+            "track": "float64",
+            "acq_date": "str",
+            "acq_time": "int64",
+            "satellite": "str",
+            "instrument": "str",
+            "confidence": "str",
+            "version": "int64",
+            "bright_ti5": "float64",
+            "frp": "float64",
+            "daynight": "str",
+            "type": "int64"
+          },
+          "missing_values": {
+            "latitude": 0,
+            "longitude": 0,
+            "bright_ti4": 0,
+            "scan": 0,
+            "track": 0,
+            "acq_date": 0,
+            "acq_time": 0,
+            "satellite": 0,
+            "instrument": 0,
+            "confidence": 0,
+            "version": 0,
+            "bright_ti5": 0,
+            "frp": 0,
+            "daynight": 0,
+            "type": 0
+          },
+          "latitude_min": 8.0793,
+          "latitude_max": 34.6858,
+          "longitude_min": 68.5089,
+          "longitude_max": 97.01738,
+          "acq_date_min": "2025-01-01",
+          "acq_date_max": "2025-12-31",
+          "invalid_acq_date_rows": 0,
+          "invalid_acq_time_rows": 0,
+          "acq_time_min": 543,
+          "acq_time_max": 2208,
+          "acq_time_digit_counts": {
+            "3": 452124,
+            "4": 194252
+          },
+          "acq_time_samples": [
+            601,
+            602,
+            602,
+            738,
+            738,
+            738,
+            739,
+            739,
+            739,
+            739,
+            739,
+            739
+          ],
+          "acq_date_samples": [
+            "2025-01-01",
+            "2025-01-01",
+            "2025-01-01",
+            "2025-01-01",
+            "2025-01-01"
+          ],
+          "timezone_date_shift_rows": 194202,
+          "confidence_counts": {
+            "n": 515992,
+            "l": 112402,
+            "h": 17982
+          },
+          "metadata_values": {
+            "satellite": [
+              "N"
+            ],
+            "instrument": [
+              "VIIRS"
+            ],
+            "version": [
+              "2"
+            ],
+            "daynight": [
+              "D",
+              "N"
+            ],
+            "type": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "matched_source_rows": 29748,
+          "exact_duplicate_matched_rows_removed": 0
+        }
+      ],
+      "input_columns": [
+        "latitude",
+        "longitude",
+        "bright_ti4",
+        "scan",
+        "track",
+        "acq_date",
+        "acq_time",
+        "satellite",
+        "instrument",
+        "confidence",
+        "version",
+        "bright_ti5",
+        "frp",
+        "daynight",
+        "type"
+      ],
+      "total_source_rows": 3141953,
+      "valid_rows_with_coordinates_and_acquisition_time": 3141953,
+      "invalid_coordinate_rows_skipped": 0,
+      "unmatched_valid_source_rows_outside_all_location_buffers": 2972487,
+      "matched_source_rows_before_exact_duplicate_suppression": 169466,
+      "exact_duplicate_matched_rows_removed": 0,
+      "unique_detections_within_any_location_buffer": 169466,
+      "unique_matched_detections_with_local_dates_in_weather_period": 169446,
+      "unique_matched_detections_outside_weather_date_period": 20,
+      "unique_location_assignments_all_dates": 170908,
+      "unique_location_assignments_in_weather_period": 170888,
+      "detections_assigned_to_multiple_location_buffers": 1442,
+      "additional_assignments_due_to_overlapping_buffers": 1442,
+      "matched_confidence_counts_no_filter": {
+        "n": 138666,
+        "l": 25648,
+        "h": 5132
+      },
+      "confidence_filtering": "None; all VIIRS confidence categories are retained.",
+      "duplicate_handling": "Exact full-row duplicates that fall within at least one matching radius are counted once globally. Non-identical records remain separate.",
+      "radius_km": 25.0
+    },
+    "geography": {
+      "method": "Chunked vectorized bounding-box prefilter followed by exact great-circle Haversine distance.",
+      "distance_reference": "Representative latitude/longitude in the weather CSV; ERA5 grid coordinates are retained but are not used as matching centers.",
+      "radius_km": 25.0,
+      "buffer_overlap_definition": "Two circular buffers overlap or touch when their center distance is no greater than twice the configured radius.",
+      "overlapping_location_pair_count": 5,
+      "overlapping_location_pairs": [
+        {
+          "state_a": "Haryana",
+          "district_a": "Karnal",
+          "state_b": "Haryana",
+          "district_b": "Kurukshetra",
+          "center_distance_km": 33.598,
+          "buffers_overlap_or_touch": true
+        },
+        {
+          "state_a": "Haryana",
+          "district_a": "Hisar",
+          "state_b": "Haryana",
+          "district_b": "Fatehabad",
+          "center_distance_km": 47.812,
+          "buffers_overlap_or_touch": true
+        },
+        {
+          "state_a": "Haryana",
+          "district_a": "Sirsa",
+          "state_b": "Haryana",
+          "district_b": "Fatehabad",
+          "center_distance_km": 41.33,
+          "buffers_overlap_or_touch": true
+        },
+        {
+          "state_a": "Tamil Nadu",
+          "district_a": "Thanjavur",
+          "state_b": "Tamil Nadu",
+          "district_b": "Tiruchirappalli",
+          "center_distance_km": 48.458,
+          "buffers_overlap_or_touch": true
+        },
+        {
+          "state_a": "Odisha",
+          "district_a": "Bargarh",
+          "state_b": "Odisha",
+          "district_b": "Sambalpur",
+          "center_distance_km": 39.728,
+          "buffers_overlap_or_touch": true
+        }
+      ]
+    },
+    "target_semantics": "Regional VIIRS satellite active-fire detection occurrence within the configured radius; detections are not verified crop-residue fires. No satellite detection does not prove that no fire occurred."
+  },
+  "output_valid": true
+}
