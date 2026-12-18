@@ -30,7 +30,7 @@ export function CropField() {
   );
 }
 
-export function ProfileForm({ role, onSave }) {
+export function ProfileForm({ role, initialPhone = "", onSave }) {
   const farmer = role === "farmer";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -63,14 +63,23 @@ export function ProfileForm({ role, onSave }) {
           />
         </label>
         <label>
-          {farmer ? t("Phone number") : t("Industry type")}
+          {t("Phone number")}
           <input
-            name={farmer ? "contact" : "industry_type"}
-            type={farmer ? "tel" : "text"}
+            name="contact"
+            type="tel"
+            inputMode="numeric"
+            placeholder={t("10-digit mobile number")}
+            defaultValue={initialPhone}
             required
-            maxLength={farmer ? 25 : 100}
+            maxLength={25}
           />
         </label>
+        {!farmer && (
+          <label className="full">
+            {t("Industry type")}
+            <input name="industry_type" type="text" required maxLength={100} />
+          </label>
+        )}
         <label className="full">
           {t("Location")}
           <input

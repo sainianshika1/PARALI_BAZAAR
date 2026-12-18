@@ -135,3 +135,18 @@ details .assessment{margin-top:8px}
   .overview-stats .metric strong{font-size:clamp(1rem,5vw,1.35rem)}
   .role-section .section-heading{align-items:center}
 }
+
+.auth-shell{min-height:100vh;display:flex;flex-direction:column;background:#f8f7f0}
+.auth-main{flex:1;display:grid;place-items:center;padding:32px 18px 48px}
+.auth-container{width:min(540px,100%);display:grid;gap:18px}
+.auth-intro{display:grid;gap:10px}
+.auth-intro h1{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(1.75rem,3.4vw,2.45rem)}
+.auth-tabs{display:flex;gap:10px;flex-wrap:wrap}
+.auth-card{padding:24px;display:grid;gap:16px}
+.auth-register{display:grid;gap:12px;justify-items:start}
+.demo-hint{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.9rem}
+.phone-input{display:flex;align-items:center;border:1px solid #bccbbf;border-radius:8px;background:#fff;overflow:hidden}
+.phone-input:focus-within{outline:3px solid #a96423;outline-offset:2px}
+.phone-prefix{display:inline-flex;align-items:center;gap:6px;padding:0 12px;min-height:45px;background:#f1f2e8;color:var(--green);font-weight:700;border-right:1px solid #d5e0d7;white-space:nowrap}
+.form .phone-input input{border:0;border-radius:0;outline:none}
+.otp-code{letter-spacing:.14em;font-size:1.05rem}

@@ -17,6 +17,7 @@ import QualityCard from "../components/QualityCard";
 import RiskCard from "../components/RiskCard";
 import OrderCard from "../components/OrderCard";
 import ImpactCard from "../components/ImpactCard";
+import LoginView from "../components/LoginView";
 import { api, demo, getState, money, number, readOrders } from "../api";
 
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
@@ -158,7 +159,13 @@ export default function Dashboard({ role }) {
   const [tipBusy, setTipBusy] = useState(false);
   const [tipError, setTipError] = useState("");
   const [remoteProfile, setRemoteProfile] = useState(null);
-  const localProfile = (farmer ? state.farmers : state.owners).at(-1);
+  const sessionId = state.session?.[role];
+  const localProfile =
+    sessionId != null
+      ? (farmer ? state.farmers : state.owners).find((item) =>
+          sameId(item.id, sessionId),
+        )
+      : null;
   const profile =
     remoteProfile && sameId(remoteProfile.id, localProfile?.id)
       ? remoteProfile
@@ -312,6 +319,29 @@ export default function Dashboard({ role }) {
     }
   }
 
+  function handleLogout() {
+    api.logout(role);
+    setRemoteProfile(null);
+    setMatches(null);
+    setNotice("");
+    setTab("overview");
+    setMode(null);
+    setState(getState());
+  }
+
+  if (!profile) {
+    return (
+      <LoginView
+        initialRole={role}
+        onSuccess={() => {
+          setState(getState());
+          setNotice("");
+          setVersion((value) => value + 1);
+        }}
+      />
+    );
+  }
+
   const tabs = {
     overview: t("Overview"),
     listings: farmer ? t("My listings") : t("My requirements"),
@@ -321,7 +351,7 @@ export default function Dashboard({ role }) {
   };
   return (
     <div className="app-shell">
-      <Navbar role={role} tab={tab} select={select} />
+      <Navbar role={role} tab={tab} select={select} onLogout={handleLogout} />
       <main id="main" className="dashboard">
         <header className="dash-header">
           <span>

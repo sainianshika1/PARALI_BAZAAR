@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Handshake,
   BarChart3,
+  LogOut,
 } from "lucide-react";
 import { demo } from "../api";
 
@@ -31,7 +32,7 @@ const navItems = () => [
   ["impact", t("Impact"), BarChart3],
 ];
 
-export default function Navbar({ role, tab, select }) {
+export default function Navbar({ role, tab, select, onLogout }) {
   return (
     <aside className="sidebar">
       <Brand />
@@ -69,6 +70,11 @@ export default function Navbar({ role, tab, select }) {
           <ArrowLeftRight size={17} /> {t("Switch to")}{" "}
           {t(role === "farmer" ? "industry" : "farmer")}
         </Link>
+        {onLogout && (
+          <button type="button" className="switch" onClick={onLogout}>
+            <LogOut size={17} /> {t("Log out")}
+          </button>
+        )}
       </div>
     </aside>
   );

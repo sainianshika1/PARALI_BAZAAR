@@ -4,15 +4,24 @@ export const demo = !base;
 const key = "winterstubble-market-v1";
 
 const sample = {
-  farmers: [{ id: 1, name: "Gurpreet Singh", location: "Ludhiana, Punjab" }],
+  farmers: [
+    {
+      id: 1,
+      name: "Gurpreet Singh",
+      contact: "9876543210",
+      location: "Ludhiana, Punjab",
+    },
+  ],
   owners: [
     {
       id: 1,
       industry_name: "GreenFuel Biomass",
       industry_type: "Biomass energy",
+      contact: "9811223344",
       location: "Ludhiana, Punjab",
     },
   ],
+  session: { farmer: null, owner: null },
   residues: [
     {
       id: 1,
@@ -50,14 +59,44 @@ const liveState = {
   residues: [],
   requirements: [],
   orders: [],
+  session: { farmer: null, owner: null },
 };
+
+export function normalizePhone(value) {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+  return digits;
+}
+
+export function isValidPhone(value) {
+  return normalizePhone(value).length === 10;
+}
 
 export const getState = () => {
   const saved = localStorage.getItem(key + (demo ? "-demo" : "-" + base));
   try {
-    return saved
+    const parsed = saved
       ? JSON.parse(saved)
       : structuredClone(demo ? sample : liveState);
+    const merged = {
+      ...structuredClone(demo ? sample : liveState),
+      ...parsed,
+      session: {
+        farmer: null,
+        owner: null,
+        ...(parsed?.session ?? {}),
+      },
+    };
+    if (demo) {
+      merged.farmers = merged.farmers.map((item) =>
+        item.id === 1 && !item.contact ? { ...item, contact: "9876543210" } : item,
+      );
+      merged.owners = merged.owners.map((item) =>
+        item.id === 1 && !item.contact ? { ...item, contact: "9811223344" } : item,
+      );
+    }
+    return merged;
   } catch {
     return structuredClone(demo ? sample : liveState);
   }
@@ -107,9 +146,28 @@ async function request(path, method = "GET", data) {
 }
 
 async function create(path, table, data) {
+  const normalizedData =
+    table === "farmers" || table === "owners"
+      ? { ...data, contact: normalizePhone(data.contact ?? data.phone) }
+      : data;
+  if (table === "farmers" || table === "owners") {
+    if (!isValidPhone(normalizedData.contact))
+      throw new Error(t("Enter a valid 10-digit phone number."));
+    if (
+      demo &&
+      getState()[table].some(
+        (item) =>
+          normalizePhone(item.contact ?? item.phone) === normalizedData.contact,
+      )
+    ) {
+      throw new Error(
+        t("An account with this phone number already exists. Please log in."),
+      );
+    }
+  }
   const result = demo
     ? { id: crypto.randomUUID() }
-    : await request(path, "POST", data);
+    : await request(path, "POST", normalizedData);
   const id =
     result?.id ??
     result?.[
@@ -127,9 +185,11 @@ async function create(path, table, data) {
         "The API did not return a record ID. Check the saved record before resubmitting.",
       ),
     );
-  const record = { ...data, ...result, id };
+  const record = { ...normalizedData, ...result, id };
   const state = getState();
   state[table].push(record);
+  if (table === "farmers") state.session.farmer = id;
+  if (table === "owners") state.session.owner = id;
   save(state);
   return record;
 }
@@ -160,7 +220,89 @@ function match(role, id) {
 
 const afterToday = (date) =>
   Math.ceil((new Date(date + "T23:59:59") - Date.now()) / 86400000);
+const pendingOtps = new Map();
+
 export const api = {
+  requestOtp: async (role, phone) => {
+    const cleanPhone = normalizePhone(phone);
+    if (!isValidPhone(cleanPhone))
+      throw new Error(t("Enter a valid 10-digit phone number."));
+    if (!demo)
+      return request("/auth/request-otp", "POST", { role, phone: cleanPhone });
+
+    const table = role === "farmer" ? "farmers" : "owners";
+    const account = getState()[table].find(
+      (item) => normalizePhone(item.contact ?? item.phone) === cleanPhone,
+    );
+    if (!account) {
+      const error = new Error(
+        t("No account found for this phone number. Please register first."),
+      );
+      error.code = "NOT_FOUND";
+      throw error;
+    }
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    pendingOtps.set(`${role}:${cleanPhone}`, {
+      otp,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+    });
+    return { demo_otp: otp, phone: cleanPhone };
+  },
+  verifyOtp: async (role, phone, otp) => {
+    const cleanPhone = normalizePhone(phone);
+    const cleanOtp = String(otp ?? "").trim();
+    if (!isValidPhone(cleanPhone))
+      throw new Error(t("Enter a valid 10-digit phone number."));
+    if (!/^\d{4,6}$/.test(cleanOtp))
+      throw new Error(t("Enter the 6-digit OTP."));
+
+    const table = role === "farmer" ? "farmers" : "owners";
+    if (!demo) {
+      const result = await request("/auth/verify-otp", "POST", {
+        role,
+        phone: cleanPhone,
+        otp: cleanOtp,
+      });
+      const profile = result?.profile ?? result?.[role] ?? result;
+      const id = profile?.id ?? result?.[role + "_id"];
+      if (id == null)
+        throw new Error(t("The API did not return a user profile."));
+      const state = getState();
+      const record = { ...profile, id, contact: cleanPhone };
+      const existingIndex = state[table].findIndex(
+        (item) => String(item.id) === String(id),
+      );
+      if (existingIndex >= 0) state[table][existingIndex] = record;
+      else state[table].push(record);
+      state.session[role] = id;
+      save(state);
+      return record;
+    }
+
+    const entry = pendingOtps.get(`${role}:${cleanPhone}`);
+    if (!entry || Date.now() > entry.expiresAt)
+      throw new Error(t("OTP expired. Please request a new OTP."));
+    if (entry.otp !== cleanOtp)
+      throw new Error(t("Incorrect OTP. Check the code and try again."));
+    pendingOtps.delete(`${role}:${cleanPhone}`);
+
+    const state = getState();
+    const account = state[table].find(
+      (item) => normalizePhone(item.contact ?? item.phone) === cleanPhone,
+    );
+    if (!account)
+      throw new Error(
+        t("No account found for this phone number. Please register first."),
+      );
+    state.session[role] = account.id;
+    save(state);
+    return account;
+  },
+  logout: (role) => {
+    const state = getState();
+    state.session[role] = null;
+    save(state);
+  },
   registerFarmer: (data) => create("/farmers", "farmers", data),
   registerOwner: (data) => create("/owners", "owners", data),
   addResidue: (data) => create("/farmers/residue", "residues", data),
