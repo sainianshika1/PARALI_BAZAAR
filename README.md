@@ -10,8 +10,11 @@ The backend currently provides:
 - PostgreSQL connection and SQLAlchemy session setup.
 - Liveness and database-readiness endpoints.
 - CORS support for the local Vite frontend.
+- Farmer, owner, residue-listing, and buyer-requirement APIs.
+- Order offers and state transitions with quantity reservation on farmer acceptance.
+- Fixed-code demo OTP endpoints (not secure authentication).
 
-Marketplace database models and business routes will be added after the team confirms their shared data fields. ML, AWS, and agent integrations are not included in this foundation.
+See [the backend API contract](docs/BACKEND_API_CONTRACT.md) for endpoint details and pending integrations. ML services, secure authentication, S3 image storage, and agents are not connected yet.
 
 ### Run with Docker
 

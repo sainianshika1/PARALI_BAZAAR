@@ -2,11 +2,22 @@ from collections.abc import Generator
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from backend.config import settings
 
 
-engine = create_engine(settings.database_url, pool_pre_ping=True)
+engine_options = {}
+if settings.database_url.startswith("sqlite"):
+    engine_options["connect_args"] = {"check_same_thread": False}
+    if ":memory:" in settings.database_url:
+        engine_options["poolclass"] = StaticPool
+
+engine = create_engine(
+    settings.database_url,
+    pool_pre_ping=True,
+    **engine_options,
+)
 SessionLocal = sessionmaker(
     bind=engine,
     autoflush=False,

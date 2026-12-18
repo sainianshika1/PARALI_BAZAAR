@@ -19,6 +19,8 @@ services:
     build: .
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-parali}:${POSTGRES_PASSWORD:-local-dev-only}@db:5432/${POSTGRES_DB:-parali_bazaar}
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-development}
+      DEMO_OTP: ${DEMO_OTP:-123456}
       CORS_ORIGINS: '["http://localhost:5173"]'
     ports:
       - "8000:8000"
