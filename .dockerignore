@@ -1,0 +1,47 @@
+# Version control & editor files
+.git
+.gitignore
+.vscode
+.idea
+*.md
+
+# Python virtual environments & caches
+venv
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ipynb_checkpoints
+*.log
+
+# Node & frontend caches/build outputs
+frontend/node_modules
+frontend/dist
+frontend/.vite
+
+# Sensitive environment & credential files (NEVER include in Docker image)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws
+credentials
+
+# Tests & local scripts (not needed in runtime image)
+tests
+scripts
+iam
+docs
+
+# Large/raw training datasets NOT needed at runtime
+# (Keep data/crop_yield.csv, data/crop_coefficients.csv, ml/risk_model.pkl,
+#  ml/risk_model_metadata.json, ml/train.py, and ml/preprocessing.py!)
+data/raw
+data/crop_production.csv
+data/fire_risk_training.csv
+data/fire_risk_training_multi_location.csv
+data/fire_risk_training_multi_location_metadata.json
+ml/collect_weather.py
+ml/prepare_fire_dataset.py
+ml/risk_model_evaluation.csv

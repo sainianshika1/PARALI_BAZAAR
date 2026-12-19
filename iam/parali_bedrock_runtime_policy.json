@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "BedrockConverseInvokeOnly",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream"
+      ],
+      "Resource": [
+        "arn:aws:bedrock:REPLACE_WITH_BEDROCK_REGION::foundation-model/REPLACE_WITH_MODEL_ID",
+        "arn:aws:bedrock:REPLACE_WITH_BEDROCK_REGION:REPLACE_WITH_AWS_ACCOUNT_ID:inference-profile/REPLACE_WITH_INFERENCE_PROFILE_ID"
+      ]
+    }
+  ]
+}
