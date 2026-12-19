@@ -23,6 +23,30 @@ const sample = {
       location: "Ludhiana, Punjab",
       district: "Ludhiana",
       state: "Punjab",
+      latitude: 30.901,
+      longitude: 75.857,
+    },
+    {
+      id: 2,
+      industry_name: "Punjab AgriEnergy",
+      industry_type: "Pellet manufacturing",
+      contact: "9814002211",
+      location: "Patiala, Punjab",
+      district: "Patiala",
+      state: "Punjab",
+      latitude: 30.3398,
+      longitude: 76.3869,
+    },
+    {
+      id: 3,
+      industry_name: "Malwa Straw Mills",
+      industry_type: "Biomass briquettes",
+      contact: "9872110044",
+      location: "Amritsar, Punjab",
+      district: "Amritsar",
+      state: "Punjab",
+      latitude: 31.634,
+      longitude: 74.8723,
     },
   ],
   session: { farmer: null, owner: null },
@@ -47,7 +71,32 @@ const sample = {
       crop_type: "Rice",
       quantity: 20,
       price: 1800,
+      latitude: 30.901,
+      longitude: 75.857,
+      deadline: "2026-12-28",
       quality_requirements: "Dry and free of visible contamination",
+    },
+    {
+      id: 2,
+      owner_id: 2,
+      crop_type: "Rice",
+      quantity: 35,
+      price: 2150,
+      latitude: 30.3398,
+      longitude: 76.3869,
+      deadline: "2026-12-30",
+      quality_requirements: "Baled paddy straw, covered storage preferred",
+    },
+    {
+      id: 3,
+      owner_id: 3,
+      crop_type: "Maize",
+      quantity: 18,
+      price: 1950,
+      latitude: 31.634,
+      longitude: 74.8723,
+      deadline: "2026-12-29",
+      quality_requirements: "Dry maize stalks for briquettes",
     },
   ],
   orders: [
@@ -212,12 +261,8 @@ async function create(path, table, data, localExtras = {}) {
 function match(role, id) {
   const { requirements, residues, owners, farmers } = getState();
   const isFarmer = role === "farmer";
-  const own = isFarmer
-    ? residues.filter((item) => item.farmer_id === id)
-    : requirements.filter((item) => item.owner_id === id);
   const candidates = isFarmer ? requirements : residues;
   return candidates
-    .filter((item) => own.some((record) => record.crop_type === item.crop_type))
     .map((item) => ({
       ...item,
       ...(isFarmer

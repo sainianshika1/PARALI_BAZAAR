@@ -8,6 +8,15 @@ export function changeLanguage(value) {
 }
 export function t(text) {
   if (language === "en" || typeof text !== "string") return text;
-  return translations[text]?.[language === "hi" ? 0 : 1] ?? text;
+  const idx = language === "hi" ? 0 : 1;
+  if (translations[text]?.[idx]) return translations[text][idx];
+  if (text.includes(", ")) {
+    const parts = text.split(", ");
+    const translated = parts.map((part) => translations[part.trim()]?.[idx] ?? part);
+    if (translated.some((part, i) => part !== parts[i])) {
+      return translated.join(", ");
+    }
+  }
+  return text;
 }
 changeLanguage(language);

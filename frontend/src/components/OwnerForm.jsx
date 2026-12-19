@@ -126,7 +126,7 @@ export default function OwnerForm({ ownerId, onSave }) {
             step="any"
             value={latInput}
             onChange={(event) => setLatInput(event.target.value)}
-            placeholder="e.g. 30.901"
+            placeholder={t("e.g. 30.901")}
           />
         </label>
         <label>
@@ -139,7 +139,7 @@ export default function OwnerForm({ ownerId, onSave }) {
             step="any"
             value={lonInput}
             onChange={(event) => setLonInput(event.target.value)}
-            placeholder="e.g. 75.857"
+            placeholder={t("e.g. 75.857")}
           />
         </label>
         <label className="full">

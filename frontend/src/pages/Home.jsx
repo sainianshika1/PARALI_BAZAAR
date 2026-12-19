@@ -16,6 +16,7 @@ import {
 import { Brand } from "../components/Navbar";
 import Language from "../components/Language";
 import ImpactCard from "../components/ImpactCard";
+import HelpChat from "../components/HelpChat";
 import { api, demo } from "../api";
 import { language, t } from "../locale";
 import "./home.css";
@@ -193,20 +194,27 @@ export default function Home() {
           <div id="roles">
             {[
               [
-                Wheat,
                 "farmer",
                 "I’m a farmer",
                 "Sell my crop residue and earn more",
               ],
               [
-                Factory,
                 "owner",
                 "I’m an industry owner",
                 "Buy biomass directly from farmers",
               ],
-            ].map(([Icon, path, title, description]) => (
+            ].map(([path, title, description]) => (
               <Link key={path} to={"/" + path}>
-                <Icon aria-hidden="true" />
+                {path === "farmer" ? (
+                  <img
+                    src="/farmer-avatar.jpg"
+                    alt=""
+                    className="role-photo"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Factory aria-hidden="true" />
+                )}
                 <div>
                   <h3>{t(title)}</h3>
                   <span>{t(description)}</span>
@@ -263,6 +271,7 @@ export default function Home() {
           </p>
         )}
       </dialog>
+      <HelpChat />
     </div>
   );
 }

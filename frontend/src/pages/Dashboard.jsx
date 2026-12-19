@@ -5,14 +5,20 @@ import {
   Coins,
   Compass,
   Leaf,
+  MapPin,
   MoreHorizontal,
   Plus,
+  SlidersHorizontal,
   Tag,
   Wheat,
   X,
 } from "lucide-react";
 import Navbar from "../components/Navbar";
-import FarmerForm, { ProfileForm, cropLabel } from "../components/FarmerForm";
+import FarmerForm, {
+  ProfileForm,
+  cropLabel,
+  crops,
+} from "../components/FarmerForm";
 import OwnerForm from "../components/OwnerForm";
 import BuyerCard from "../components/BuyerCard";
 import QualityCard from "../components/QualityCard";
@@ -23,6 +29,16 @@ import LoginView from "../components/LoginView";
 import { api, demo, getState, money, number, readOrders } from "../api";
 
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371.0088 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 function OfferForm({ ownerId, match, listings, onSave }) {
   const requirements = listings.filter(
@@ -297,6 +313,16 @@ export default function Dashboard({ role }) {
   const [tip, setTip] = useState("");
   const [tipBusy, setTipBusy] = useState(false);
   const [tipError, setTipError] = useState("");
+  const [cropFilter, setCropFilter] = useState("");
+  const [locationQuery, setLocationQuery] = useState("");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [minQty, setMinQty] = useState("");
+  const [maxDistance, setMaxDistance] = useState("");
+  const [sortBy, setSortBy] = useState("best");
+  const [userCoords, setUserCoords] = useState(null);
+  const [locBusy, setLocBusy] = useState(false);
+  const [locMsg, setLocMsg] = useState("");
   const [remoteProfile, setRemoteProfile] = useState(null);
   const sessionId = state.session?.[role];
   const localProfile =
@@ -490,6 +516,143 @@ export default function Dashboard({ role }) {
     );
   }
 
+  function useMatchLocation() {
+    if (!navigator.geolocation) {
+      setLocMsg(t("Geolocation is not supported on this device."));
+      return;
+    }
+    setLocBusy(true);
+    setLocMsg(t("Getting location…"));
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+        });
+        setSortBy("nearest");
+        setLocBusy(false);
+        setLocMsg(t("Showing distance from your current location."));
+      },
+      () => {
+        setLocBusy(false);
+        setLocMsg(
+          t("Could not get location. You can still type a district or city."),
+        );
+      },
+      { timeout: 10000 },
+    );
+  }
+
+  function clearFilters() {
+    setCropFilter("");
+    setLocationQuery("");
+    setMinPrice("");
+    setMaxPrice("");
+    setMinQty("");
+    setMaxDistance("");
+    setSortBy("best");
+    setLocMsg("");
+  }
+
+  const refCoords =
+    userCoords ??
+    (latest?.latitude != null && latest?.longitude != null
+      ? { latitude: Number(latest.latitude), longitude: Number(latest.longitude) }
+      : null);
+
+  const enrichedMatches = (matches ?? []).map((item) => {
+    const computedDistance =
+      item.distance_km != null
+        ? Number(item.distance_km)
+        : refCoords && item.latitude != null && item.longitude != null
+          ? Number(
+              haversineKm(
+                refCoords.latitude,
+                refCoords.longitude,
+                Number(item.latitude),
+                Number(item.longitude),
+              ).toFixed(1),
+            )
+          : null;
+    return computedDistance != null
+      ? { ...item, distance_km: computedDistance }
+      : item;
+  });
+
+  const filteredMatches = enrichedMatches
+    .filter((item) => {
+      if (cropFilter && item.crop_type !== cropFilter) return false;
+      if (locationQuery.trim()) {
+        const needle = locationQuery.trim().toLowerCase();
+        const haystack = [
+          item.location,
+          item.district,
+          item.state,
+          item.owner?.location,
+          item.farmer?.location,
+          item.factory_name,
+          item.industry_name,
+          item.name,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(needle)) return false;
+      }
+      const itemPrice = farmer
+        ? (item.offered_price_per_tonne_inr ?? item.price)
+        : (item.asking_price_per_tonne_inr ?? item.price);
+      if (minPrice !== "" && (itemPrice == null || Number(itemPrice) < Number(minPrice)))
+        return false;
+      if (maxPrice !== "" && (itemPrice == null || Number(itemPrice) > Number(maxPrice)))
+        return false;
+      const itemQty =
+        item.matched_quantity_t ?? item.available_quantity_t ?? item.quantity;
+      if (minQty !== "" && (itemQty == null || Number(itemQty) < Number(minQty)))
+        return false;
+      if (
+        maxDistance !== "" &&
+        (item.distance_km == null ||
+          Number(item.distance_km) > Number(maxDistance))
+      )
+        return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const priceA = Number(
+        (farmer
+          ? (a.offered_price_per_tonne_inr ?? a.price)
+          : (a.asking_price_per_tonne_inr ?? a.price)) ?? 0,
+      );
+      const priceB = Number(
+        (farmer
+          ? (b.offered_price_per_tonne_inr ?? b.price)
+          : (b.asking_price_per_tonne_inr ?? b.price)) ?? 0,
+      );
+      const qtyA = Number(
+        a.matched_quantity_t ?? a.available_quantity_t ?? a.quantity ?? 0,
+      );
+      const qtyB = Number(
+        b.matched_quantity_t ?? b.available_quantity_t ?? b.quantity ?? 0,
+      );
+      if (sortBy === "nearest")
+        return (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity);
+      if (sortBy === "price_desc") return priceB - priceA;
+      if (sortBy === "price_asc") return priceA - priceB;
+      if (sortBy === "qty_desc") return qtyB - qtyA;
+      return (b.overall_match_score ?? 0) - (a.overall_match_score ?? 0);
+    });
+
+  const hasActiveFilters = Boolean(
+    cropFilter ||
+      locationQuery.trim() ||
+      minPrice !== "" ||
+      maxPrice !== "" ||
+      minQty !== "" ||
+      maxDistance !== "" ||
+      sortBy !== "best",
+  );
+
   const tabs = {
     overview: t("Overview"),
     listings: farmer ? t("My listings") : t("My requirements"),
@@ -506,7 +669,7 @@ export default function Dashboard({ role }) {
         onLogout={handleLogout}
         userName={name}
       />
-      <main id="main" className="dashboard">
+      <main id="main" className="dashboard" data-mode={mode ? "form" : tab}>
         <div className="dash-content">
           {notice && (
             <div className="notice" role="status">
@@ -882,31 +1045,182 @@ export default function Dashboard({ role }) {
                 ) : matches === null ? (
                   <p role="status">{t("Finding matches…")}</p>
                 ) : matches.length ? (
-                  <div className="two-col">
-                    {matches.map((item, index) => (
-                      <BuyerCard
-                        key={
-                          item.residue_id ??
-                          item.requirement_id ??
-                          item.id ??
-                          index
-                        }
-                        item={item}
-                        role={role}
-                      >
-                        {!farmer && (
-                          <OfferForm
-                            ownerId={profileId}
-                            match={item}
-                            listings={listings}
-                            onSave={() =>
-                              refresh(t("Purchase offer sent."), "orders")
-                            }
+                  <>
+                    <section
+                      className="panel filter-bar"
+                      aria-label={t("Filter matches")}
+                    >
+                      <div className="filter-top">
+                        <span className="filter-title">
+                          <SlidersHorizontal size={17} />
+                          {t("Filter & locate")}
+                        </span>
+                        <div className="filter-top-actions">
+                          <button
+                            type="button"
+                            className="button secondary"
+                            disabled={locBusy}
+                            onClick={useMatchLocation}
+                          >
+                            <MapPin size={16} />
+                            {locBusy
+                              ? t("Locating…")
+                              : userCoords
+                                ? t("Update my location")
+                                : t("Near me")}
+                          </button>
+                          {hasActiveFilters && (
+                            <button
+                              type="button"
+                              className="button secondary"
+                              onClick={clearFilters}
+                            >
+                              <X size={16} /> {t("Clear filters")}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="filter-grid">
+                        <label>
+                          {t("Crop type")}
+                          <select
+                            value={cropFilter}
+                            onChange={(e) => setCropFilter(e.target.value)}
+                          >
+                            <option value="">{t("All crops")}</option>
+                            {crops.map(([value, label]) => (
+                              <option key={value} value={value}>
+                                {t(label)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          {t("Location")}
+                          <input
+                            type="search"
+                            placeholder={t("District, city, or state")}
+                            value={locationQuery}
+                            onChange={(e) => setLocationQuery(e.target.value)}
                           />
-                        )}
-                      </BuyerCard>
-                    ))}
-                  </div>
+                        </label>
+                        <label>
+                          {t("Max distance")}
+                          <select
+                            value={maxDistance}
+                            onChange={(e) => setMaxDistance(e.target.value)}
+                          >
+                            <option value="">{t("Any distance")}</option>
+                            <option value="25">{t("Within 25 km")}</option>
+                            <option value="50">{t("Within 50 km")}</option>
+                            <option value="100">{t("Within 100 km")}</option>
+                            <option value="250">{t("Within 250 km")}</option>
+                          </select>
+                        </label>
+                        <label>
+                          {t("Min price (₹/t)")}
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder={t("e.g. 1500")}
+                            value={minPrice}
+                            onChange={(e) => setMinPrice(e.target.value)}
+                          />
+                        </label>
+                        <label>
+                          {t("Max price (₹/t)")}
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder={t("e.g. 2500")}
+                            value={maxPrice}
+                            onChange={(e) => setMaxPrice(e.target.value)}
+                          />
+                        </label>
+                        <label>
+                          {t("Min quantity (t)")}
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder={t("e.g. 10")}
+                            value={minQty}
+                            onChange={(e) => setMinQty(e.target.value)}
+                          />
+                        </label>
+                        <label>
+                          {t("Sort by")}
+                          <select
+                            value={sortBy}
+                            onChange={(e) => setSortBy(e.target.value)}
+                          >
+                            <option value="best">{t("Best match")}</option>
+                            <option value="nearest">{t("Nearest first")}</option>
+                            <option value="price_desc">
+                              {t("Highest price")}
+                            </option>
+                            <option value="price_asc">
+                              {t("Lowest price")}
+                            </option>
+                            <option value="qty_desc">
+                              {t("Highest quantity")}
+                            </option>
+                          </select>
+                        </label>
+                      </div>
+                      <div className="filter-meta">
+                        <span>
+                          {t("Showing")} <strong>{filteredMatches.length}</strong>{" "}
+                          {t("of")} {matches.length} {t("matches")}
+                        </span>
+                        {locMsg && <small>{locMsg}</small>}
+                      </div>
+                    </section>
+                    {filteredMatches.length ? (
+                      <div className="two-col">
+                        {filteredMatches.map((item, index) => (
+                          <BuyerCard
+                            key={
+                              item.residue_id ??
+                              item.requirement_id ??
+                              item.id ??
+                              index
+                            }
+                            item={item}
+                            role={role}
+                          >
+                            {!farmer && (
+                              <OfferForm
+                                ownerId={profileId}
+                                match={item}
+                                listings={listings}
+                                onSave={() =>
+                                  refresh(t("Purchase offer sent."), "orders")
+                                }
+                              />
+                            )}
+                          </BuyerCard>
+                        ))}
+                      </div>
+                    ) : (
+                      <Empty title={t("No matches fit your filters")}>
+                        <p>
+                          {t(
+                            "Try widening your price, quantity, distance, or crop filter.",
+                          )}
+                        </p>
+                        <button
+                          type="button"
+                          className="button secondary"
+                          onClick={clearFilters}
+                        >
+                          {t("Clear filters")}
+                        </button>
+                      </Empty>
+                    )}
+                  </>
                 ) : (
                   <Empty title={t("No matches yet")}>
                     <p>

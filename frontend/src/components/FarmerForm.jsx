@@ -418,7 +418,7 @@ export default function FarmerForm({ farmerId, profile, onSave }) {
             min="0.01"
             step="any"
             required
-            placeholder="e.g. 12"
+            placeholder={t("e.g. 12")}
           />
           <small>
             {t("Enter the quantity you confirm is available to sell.")}
@@ -432,7 +432,7 @@ export default function FarmerForm({ farmerId, profile, onSave }) {
             min="0.01"
             step="any"
             required
-            placeholder="e.g. 2200"
+            placeholder={t("e.g. 2200")}
           />
           <small>
             {t("Your own asking price; recommendations remain optional.")}
@@ -501,7 +501,7 @@ export default function FarmerForm({ farmerId, profile, onSave }) {
             step="any"
             value={latInput}
             onChange={(event) => setLatInput(event.target.value)}
-            placeholder="e.g. 30.901"
+            placeholder={t("e.g. 30.901")}
           />
         </label>
         <label>
@@ -514,7 +514,7 @@ export default function FarmerForm({ farmerId, profile, onSave }) {
             step="any"
             value={lonInput}
             onChange={(event) => setLonInput(event.target.value)}
-            placeholder="e.g. 75.857"
+            placeholder={t("e.g. 75.857")}
           />
         </label>
         <details className="full estimate">

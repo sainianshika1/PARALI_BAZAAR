@@ -32,7 +32,7 @@ export default function BuyerCard({ item, role, children }) {
           {location && (
             <p className="location">
               <MapPin size={14} />
-              {location}
+              {t(location)}
             </p>
           )}
         </div>
@@ -53,7 +53,9 @@ export default function BuyerCard({ item, role, children }) {
           </span>
         )}
         {item.distance_km != null && (
-          <span className="pill neutral">{number(item.distance_km)} km</span>
+          <span className="pill neutral">
+            {number(item.distance_km)} {t("km")}
+          </span>
         )}
         {item.demand_fulfillment_percentage != null && (
           <span className="pill neutral">
