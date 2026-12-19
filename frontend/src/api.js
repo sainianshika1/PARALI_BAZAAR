@@ -10,6 +10,8 @@ const sample = {
       name: "Gurpreet Singh",
       contact: "9876543210",
       location: "Ludhiana, Punjab",
+      district: "Ludhiana",
+      state: "Punjab",
     },
   ],
   owners: [
@@ -19,6 +21,8 @@ const sample = {
       industry_type: "Biomass energy",
       contact: "9811223344",
       location: "Ludhiana, Punjab",
+      district: "Ludhiana",
+      state: "Punjab",
     },
   ],
   session: { farmer: null, owner: null },
@@ -26,17 +30,21 @@ const sample = {
     {
       id: 1,
       farmer_id: 1,
-      crop_type: "Paddy",
+      crop_type: "Rice",
+      state: "Punjab",
+      district: "Ludhiana",
       quantity: 12,
+      available_quantity_t: 12,
+      asking_price_per_tonne_inr: 2200,
       harvest_date: "2025-11-08",
-      storage_conditions: t("Covered"),
+      storage_conditions: "Dry and covered",
     },
   ],
   requirements: [
     {
       id: 1,
       owner_id: 1,
-      crop_type: "Paddy",
+      crop_type: "Rice",
       quantity: 20,
       price: 1800,
       quality_requirements: "Dry and free of visible contamination",
@@ -45,11 +53,15 @@ const sample = {
   orders: [
     {
       id: 1,
+      owner_id: 1,
+      farmer_id: 1,
       residue_id: 1,
       requirement_id: 1,
+      offered_quantity_t: 8,
+      offered_price_per_tonne_inr: 1800,
       offered_price: 1800,
       accepted_quantity: 8,
-      status: "pending",
+      status: "offered",
     },
   ],
 };
@@ -145,7 +157,7 @@ async function request(path, method = "GET", data) {
   return result;
 }
 
-async function create(path, table, data) {
+async function create(path, table, data, localExtras = {}) {
   const normalizedData =
     table === "farmers" || table === "owners"
       ? { ...data, contact: normalizePhone(data.contact ?? data.phone) }
@@ -166,7 +178,10 @@ async function create(path, table, data) {
     }
   }
   const result = demo
-    ? { id: crypto.randomUUID() }
+    ? {
+        id: crypto.randomUUID(),
+        ...(table === "orders" ? { status: "offered" } : {}),
+      }
     : await request(path, "POST", normalizedData);
   const id =
     result?.id ??
@@ -185,7 +200,7 @@ async function create(path, table, data) {
         "The API did not return a record ID. Check the saved record before resubmitting.",
       ),
     );
-  const record = { ...normalizedData, ...result, id };
+  const record = { ...normalizedData, ...localExtras, ...result, id };
   const state = getState();
   state[table].push(record);
   if (table === "farmers") state.session.farmer = id;
@@ -305,7 +320,8 @@ export const api = {
   },
   registerFarmer: (data) => create("/farmers", "farmers", data),
   registerOwner: (data) => create("/owners", "owners", data),
-  addResidue: (data) => create("/farmers/residue", "residues", data),
+  addResidue: (data, localExtras = {}) =>
+    create("/farmers/residue", "residues", data, localExtras),
   addRequirement: (data) =>
     create("/owners/requirements", "requirements", data),
   farmer: async (id) =>
@@ -315,29 +331,51 @@ export const api = {
   estimate: async (data) =>
     demo
       ? {
-          estimated_quantity:
-            data.land_area * data.crop_yield * data.residue_ratio,
+          status: "gross_estimate_only",
+          estimates: {
+            generated_residue_t: Number((data.land_area_ha * 5.2).toFixed(2)),
+          },
         }
       : request("/predict/residue", "POST", data),
   risk: async (data) => {
     if (!demo) return request("/predict/risk", "POST", data);
-    const days = afterToday(data.field_clearing_deadline);
+    if (data?.latitude == null || data?.longitude == null) {
+      return {
+        status: "unavailable",
+        message: t("Risk estimate unavailable."),
+      };
+    }
     return {
-      risk_level: days <= 3 ? "High" : days <= 7 ? "Medium" : "Low",
-      recommendation: t(
+      status: "success",
+      risk_level: "Lower",
+      fire_risk_percentage: 24.5,
+      prediction_date: new Date().toLocaleDateString("en-CA"),
+      advisory_message: t(
         "Contact a buyer early and agree on a collection date.",
       ),
+      limitations: [
+        t(
+          "Regional satellite active-fire estimate from weather and coordinates, not a guarantee about an individual farm.",
+        ),
+      ],
     };
   },
   quality: async (file, harvestDate, storage) => {
     if (demo)
       return {
-        grade: t("Example report"),
-        observations: [
-          t("Dry appearance"),
-          t("No visible contamination in this example"),
+        status: "visual_metrics_only",
+        image_suitability: { status: "demo_example", warnings: [] },
+        focus_analysis: { laplacian_variance: 145.2, possibly_blurry: false },
+        exposure_analysis: { mean_brightness_0_255: 132.0 },
+        color_analysis: { mean_saturation_0_255: 84.5 },
+        visual_observations: [
+          t("Demo visual metrics only (brightness and focus look clear in this example)."),
         ],
-        compatible_industries: ["Biomass energy", t("Pellet manufacturing")],
+        limitations: [
+          t(
+            "Visual image measurements only. Does not measure moisture, mould, contamination, or residue grade.",
+          ),
+        ],
       };
     const form = new FormData();
     form.append("file", file);
@@ -351,25 +389,41 @@ export const api = {
       "/matches/" + role + "/" + encodeURIComponent(id),
     );
     if (Array.isArray(result)) return result;
-    const matches = result?.matches ?? result?.recommendations;
+    const matches =
+      result?.items ?? result?.matches ?? result?.recommendations;
     if (!Array.isArray(matches))
       throw new Error(t("The API returned an unexpected matches response."));
     return matches;
   },
-  offer: (data) => create("/orders", "orders", { ...data, status: "pending" }),
-  orderStatus: async (id, status) => {
+  offer: (data) => create("/orders", "orders", data),
+  orderStatus: async (id, status, actor_role, actor_id, extra = {}) => {
+    const payload = {
+      status,
+      ...(actor_role ? { actor_role } : {}),
+      ...(actor_id != null ? { actor_id } : {}),
+      ...extra,
+    };
     const result = demo
       ? null
       : await request(
           "/orders/" + encodeURIComponent(id) + "/status",
           "PATCH",
-          { status },
+          payload,
         );
     const state = getState();
-    state.orders = state.orders.map((order) =>
-      String(order.id) === String(id) ? { ...order, status, ...result } : order,
-    );
+    let updatedOrder = null;
+    state.orders = state.orders.map((order) => {
+      if (String(order.id) !== String(id)) return order;
+      updatedOrder = {
+        ...order,
+        ...payload,
+        ...result,
+        id: result?.id ?? order.id,
+      };
+      return updatedOrder;
+    });
     save(state);
+    return updatedOrder;
   },
   recommend: async (data) =>
     demo
@@ -414,7 +468,9 @@ export async function readOrders(role, id) {
   if (demo) return getState().orders;
   const query = new URLSearchParams({ [role + "_id"]: id });
   const result = await request("/orders?" + query);
-  const orders = Array.isArray(result) ? result : result?.orders;
+  const orders = Array.isArray(result)
+    ? result
+    : (result?.items ?? result?.orders);
   if (!Array.isArray(orders))
     throw new Error(t("The API returned an unexpected orders response."));
   const normalized = orders.map((order) => ({

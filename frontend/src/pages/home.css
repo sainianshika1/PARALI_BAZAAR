@@ -17,7 +17,7 @@
   background: #29330f;
   color: white;
   gap: 3vw;
-  padding: 14px 5%;
+  padding: 10px 5%;
   justify-content: space-between;
 }
 .market .brand {
@@ -83,10 +83,11 @@
 }
 .sunrise {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: clamp(38px, 4vw, 80px) 6.6%;
+  padding: clamp(18px, 2.8vh, 46px) 6.6%;
   background:
     linear-gradient(
       90deg,
@@ -98,9 +99,9 @@
     url("/bale.jpg") right center/70% 100% no-repeat;
 }
 .sunrise h1 {
-  font-size: clamp(58px, 6.65vw, 122px);
+  font-size: clamp(46px, min(6.2vw, 11vh), 108px);
   letter-spacing: -0.055em;
-  line-height: 1.12;
+  line-height: 1.06;
   font-weight: 800;
 }
 .sunrise em {
@@ -108,14 +109,14 @@
   font-style: normal;
 }
 .sunrise h2 {
-  font-size: clamp(24px, 2.72vw, 52px);
-  margin-top: 16px;
+  font-size: clamp(22px, min(2.6vw, 4.6vh), 46px);
+  margin-top: 8px;
 }
 .sunrise > p {
-  font-size: clamp(17px, 1.45vw, 28px);
-  line-height: 1.42;
+  font-size: clamp(16px, min(1.35vw, 2.6vh), 24px);
+  line-height: 1.4;
   max-width: 48%;
-  margin: 17px 0 36px;
+  margin: 12px 0 clamp(16px, 3vh, 28px);
   color: #25271e;
 }
 .market #roles {
@@ -176,7 +177,7 @@
 .benefits {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  padding: 28px 4% 14px;
+  padding: clamp(12px, 2vh, 22px) 4% clamp(6px, 1vh, 10px);
 }
 .benefits > div {
   padding: 0 2vw;
@@ -203,9 +204,11 @@
   font-size: 1.25rem;
 }
 .fields {
-  height: clamp(110px, 10vw, 190px);
+  height: clamp(135px, 17vh, 185px);
+  flex-shrink: 0;
   position: relative;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 .hills,
 .ridge,
@@ -238,9 +241,9 @@
 }
 .tractor {
   position: absolute;
-  bottom: 23%;
+  bottom: 18%;
   left: 0;
-  width: clamp(70px, 7vw, 125px);
+  width: clamp(64px, min(6.5vw, 11vh), 110px);
   animation: drive 36s linear infinite;
   color: #303b13;
 }
@@ -252,57 +255,57 @@
 @keyframes drive {
   0% {
     transform: translateX(-12vw);
-    bottom: 19%;
+    bottom: 14%;
   }
   25% {
     transform: translateX(17.25vw);
-    bottom: 26%;
+    bottom: 20%;
   }
   50% {
     transform: translateX(46.5vw);
-    bottom: 28%;
+    bottom: 22%;
   }
   75% {
     transform: translateX(75.75vw);
-    bottom: 26%;
+    bottom: 20%;
   }
   100% {
     transform: translateX(105vw);
-    bottom: 19%;
+    bottom: 14%;
   }
 }
 .stalks {
   position: absolute;
-  bottom: 0;
-  left: 2%;
-  height: 92%;
+  bottom: -4px;
+  left: 1%;
+  height: 112%;
   display: flex;
-  align-items: end;
-  gap: 0.8vw;
-  color: #e8a02b;
+  align-items: flex-end;
+  gap: 0;
+  pointer-events: none;
 }
-.stalks i {
-  width: 3px;
-  background: currentColor;
-  transform-origin: bottom;
-  animation: sway 3s ease-in-out infinite alternate;
-}
-.stalks svg {
-  transform: translate(-45%, -30%) rotate(-40deg);
-  fill: none;
+.wheat-stalk {
+  width: auto;
+  display: block;
+  margin-inline: -9px;
+  transform-origin: bottom center;
+  animation: sway ease-in-out infinite alternate;
+  filter: drop-shadow(0 1px 1px #2b240b22);
 }
 .side1 {
   left: auto;
-  right: 4%;
-  color: #536021;
+  right: 2.2%;
   transform: scaleX(-1);
 }
 @keyframes sway {
-  from {
-    transform: rotate(1deg);
+  0% {
+    transform: rotate(-4deg);
   }
-  to {
-    transform: rotate(10deg);
+  50% {
+    transform: rotate(2.5deg);
+  }
+  100% {
+    transform: rotate(7deg);
   }
 }
 .still * {

@@ -5,7 +5,26 @@ import { api, demo, number } from "../api";
 import QualityCard from "./QualityCard";
 import RiskCard from "./RiskCard";
 
-export const crops = ["Paddy", "Wheat", "Maize", "Sugarcane", "Other"];
+const ACRES_TO_HECTARES = 0.40468564224;
+
+export const crops = [
+  ["Rice", "Paddy"],
+  ["Wheat", "Wheat"],
+  ["Maize", "Maize"],
+  ["Barley", "Barley"],
+];
+
+export const storageConditions = [
+  "Dry and covered",
+  "Partially covered",
+  "Open field",
+];
+
+export function cropLabel(value) {
+  const match = crops.find(([apiValue]) => apiValue === value);
+  return t(match ? match[1] : value);
+}
+
 export function CropField() {
   const labelId = useId();
   return (
@@ -20,9 +39,9 @@ export function CropField() {
         <option value="" disabled>
           {t("Choose a crop")}
         </option>
-        {crops.map((crop) => (
-          <option key={crop} value={crop}>
-            {t(crop)}
+        {crops.map(([value, label]) => (
+          <option key={value} value={value}>
+            {t(label)}
           </option>
         ))}
       </select>
@@ -81,12 +100,30 @@ export function ProfileForm({ role, initialPhone = "", onSave }) {
           </label>
         )}
         <label className="full">
-          {t("Location")}
+          {t("Village or locality")}
           <input
             name="location"
-            placeholder={t("Village or city, district")}
+            placeholder={t("Village, town, or address")}
             required
             maxLength={150}
+          />
+        </label>
+        <label>
+          {t("District")}
+          <input
+            name="district"
+            placeholder={t("e.g. Ludhiana")}
+            required
+            maxLength={100}
+          />
+        </label>
+        <label>
+          {t("State")}
+          <input
+            name="state"
+            placeholder={t("e.g. Punjab")}
+            required
+            maxLength={100}
           />
         </label>
       </fieldset>
@@ -102,12 +139,49 @@ export function ProfileForm({ role, initialPhone = "", onSave }) {
   );
 }
 
-export default function FarmerForm({ farmerId, onSave }) {
+function parseCoordinate(value, min, max, label) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return null;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < min || num > max) {
+    throw new Error(label);
+  }
+  return num;
+}
+
+export default function FarmerForm({ farmerId, profile, onSave }) {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
   const [reports, setReports] = useState({});
+  const [latInput, setLatInput] = useState("");
+  const [lonInput, setLonInput] = useState("");
+  const [locStatus, setLocStatus] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+
+  function useDeviceLocation() {
+    if (!navigator.geolocation) {
+      setLocStatus(
+        t("Geolocation is not supported on this device. Enter coordinates manually or leave blank."),
+      );
+      return;
+    }
+    setLocStatus(t("Getting location…"));
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLatInput(position.coords.latitude.toFixed(6));
+        setLonInput(position.coords.longitude.toFixed(6));
+        setReports((current) => ({ ...current, risk: undefined }));
+        setLocStatus(t("Location added from device."));
+      },
+      () => {
+        setLocStatus(
+          t("Could not get device location. Enter coordinates manually or leave blank."),
+        );
+      },
+      { timeout: 10000 },
+    );
+  }
   useEffect(() => {
     if (!file) {
       setPreview("");
@@ -118,84 +192,196 @@ export default function FarmerForm({ farmerId, onSave }) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
+  async function fetchRiskSafely(latitude, longitude) {
+    if (latitude == null || longitude == null) {
+      return {
+        status: "unavailable",
+        message: t(
+          "Risk estimate unavailable. Add field latitude and longitude to check regional fire risk.",
+        ),
+      };
+    }
+    try {
+      return await api.risk({ latitude, longitude });
+    } catch (err) {
+      return {
+        status: "unavailable",
+        message: err?.message || t("Risk estimate unavailable."),
+      };
+    }
+  }
+
   async function submit(event) {
     event.preventDefault();
     const action = event.nativeEvent.submitter?.value || "save";
     const data = Object.fromEntries(new FormData(event.currentTarget));
-    const { land_area, crop_yield, residue_ratio, quantity, ...details } = data;
-    const estimateInputs = {
-      crop_type: details.crop_type,
-      land_area: Number(land_area),
-      crop_yield: Number(crop_yield),
-      residue_ratio: Number(residue_ratio),
-    };
-    const fields = { ...details, farmer_id: farmerId };
-    if (fields.field_clearing_deadline < fields.harvest_date) {
+    const {
+      land_area_acres,
+      state: rawState,
+      district: rawDistrict,
+      available_quantity_t: rawQty,
+      asking_price_per_tonne_inr: rawAskPrice,
+      latitude: rawLat,
+      longitude: rawLon,
+      ...details
+    } = data;
+
+    const stateValue = String(rawState || profile?.state || "").trim();
+    const districtValue = String(
+      rawDistrict || profile?.district || "",
+    ).trim();
+
+    if (
+      action !== "estimate" &&
+      details.field_clearing_deadline &&
+      details.harvest_date &&
+      details.field_clearing_deadline < details.harvest_date
+    ) {
       setError(t("Choose a field-clearing date on or after harvest."));
       return;
     }
-    if (
-      action === "estimate" &&
-      (!estimateInputs.land_area ||
-        !estimateInputs.crop_yield ||
-        !estimateInputs.residue_ratio)
-    ) {
-      setError(
-        t(
-          "Enter land area, crop yield, and the residue ratio to estimate quantity.",
-        ),
-      );
-      return;
-    }
-    if (action === "save" && !Number(quantity) && !reports.estimated_quantity) {
-      setError(
-        t("Enter the available quantity or calculate an estimate first."),
-      );
-      return;
-    }
-    setBusy(action);
-    setError("");
-    try {
-      if (action === "estimate") {
-        const result = await api.estimate(estimateInputs);
+
+    if (action === "estimate") {
+      const acres = Number(land_area_acres);
+      if (!details.crop_type) {
+        setError(t("Choose a crop before estimating residue."));
+        return;
+      }
+      if (!(acres > 0)) {
+        setError(t("Enter land area in acres to estimate residue."));
+        return;
+      }
+      if (!stateValue || !districtValue) {
+        setError(
+          t("Enter state and district to estimate residue."),
+        );
+        return;
+      }
+      setBusy(action);
+      setError("");
+      try {
+        const result = await api.estimate({
+          crop_type: details.crop_type,
+          state: stateValue,
+          district: districtValue,
+          land_area_ha: Number((acres * ACRES_TO_HECTARES).toFixed(6)),
+        });
         const amount = Number(
-          result.estimated_quantity ??
-            result.quantity ??
-            result.estimated_residue,
+          result?.estimates?.generated_residue_t ??
+            result?.estimated_quantity ??
+            result?.quantity ??
+            result?.estimated_residue,
         );
         if (!(amount > 0))
           throw new Error(t("The estimate did not return a usable quantity."));
-        setReports({ ...reports, estimated_quantity: amount });
-      } else if (action === "assess") {
+        setReports((current) => ({ ...current, estimated_quantity: amount }));
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setBusy("");
+      }
+      return;
+    }
+
+    let latitude = null;
+    let longitude = null;
+    try {
+      latitude = parseCoordinate(
+        rawLat,
+        -90,
+        90,
+        t("Latitude must be between -90 and 90."),
+      );
+      longitude = parseCoordinate(
+        rawLon,
+        -180,
+        180,
+        t("Longitude must be between -180 and 180."),
+      );
+      if ((latitude == null) !== (longitude == null)) {
+        throw new Error(
+          t("Enter both latitude and longitude, or leave both blank."),
+        );
+      }
+    } catch (coordErr) {
+      setError(coordErr.message);
+      return;
+    }
+
+    const availableQuantity = Number(rawQty);
+    const askingPrice = Number(rawAskPrice);
+    if (action === "save") {
+      if (!stateValue || !districtValue) {
+        setError(t("Enter state and district for this listing."));
+        return;
+      }
+      if (!(availableQuantity > 0)) {
+        setError(
+          t("Enter the farmer-confirmed available quantity in tonnes."),
+        );
+        return;
+      }
+      if (!(askingPrice > 0)) {
+        setError(t("Enter your asking price per tonne in INR."));
+        return;
+      }
+    }
+
+    const landAreaAcresNum = Number(land_area_acres);
+    const landAreaHa =
+      landAreaAcresNum > 0
+        ? Number((landAreaAcresNum * ACRES_TO_HECTARES).toFixed(6))
+        : null;
+
+    setBusy(action);
+    setError("");
+    try {
+      if (action === "assess") {
         const [risk, quality] = await Promise.all([
-          api.risk(fields),
+          fetchRiskSafely(latitude, longitude),
           file
-            ? api.quality(file, fields.harvest_date, fields.storage_conditions)
+            ? api.quality(file, details.harvest_date, details.storage_conditions)
             : null,
         ]);
-        setReports({ ...reports, risk, quality });
+        setReports((current) => ({ ...current, risk, quality }));
       } else {
-        const riskInputs = {
-          ...fields,
-          quantity: Number(quantity) || reports.estimated_quantity,
-        };
-        const risk = reports.risk ?? (await api.risk(riskInputs));
+        const risk =
+          reports.risk ?? (await fetchRiskSafely(latitude, longitude));
         const quality =
           reports.quality ??
           (file
             ? await api.quality(
                 file,
-                fields.harvest_date,
-                fields.storage_conditions,
+                details.harvest_date,
+                details.storage_conditions,
               )
             : null);
         setReports((current) => ({ ...current, risk, quality }));
-        await api.addResidue({
-          ...riskInputs,
-          risk,
+
+        const apiPayload = {
+          farmer_id: farmerId,
+          crop_type: details.crop_type,
+          state: stateValue,
+          district: districtValue,
+          available_quantity_t: availableQuantity,
+          asking_price_per_tonne_inr: askingPrice,
+          harvest_date: details.harvest_date,
+          field_clearing_deadline: details.field_clearing_deadline,
+          storage_conditions: details.storage_conditions,
+          ...(landAreaHa != null ? { land_area_ha: landAreaHa } : {}),
+          ...(latitude != null && longitude != null
+            ? { latitude, longitude }
+            : {}),
+        };
+        const localExtras = {
+          quantity: availableQuantity,
+          ...(reports.estimated_quantity != null
+            ? { estimated_generated_residue_t: reports.estimated_quantity }
+            : {}),
+          risk: risk?.status === "unavailable" ? null : risk,
           quality_report: quality,
-          image_reference: quality?.image_reference ?? null,
-        });
+        };
+        await api.addResidue(apiPayload, localExtras);
         onSave();
       }
     } catch (err) {
@@ -204,22 +390,21 @@ export default function FarmerForm({ farmerId, onSave }) {
       setBusy("");
     }
   }
+
   return (
     <form
       className="panel form"
       onSubmit={submit}
       onChange={(event) => {
         const name = event.target.name;
-        if (["land_area", "crop_yield", "residue_ratio"].includes(name))
+        if (["land_area_acres", "state", "district"].includes(name))
           setReports((current) => ({
             ...current,
             estimated_quantity: undefined,
           }));
         else if (name === "crop_type") setReports({});
-        else if (name)
-          setReports((current) => ({
-            estimated_quantity: current.estimated_quantity,
-          }));
+        else if (name === "latitude" || name === "longitude")
+          setReports((current) => ({ ...current, risk: undefined }));
       }}
     >
       <h2>{t("Add crop residue")}</h2>
@@ -228,15 +413,49 @@ export default function FarmerForm({ farmerId, onSave }) {
         <label>
           {t("Available quantity (tonnes)")}
           <input
-            name="quantity"
+            name="available_quantity_t"
             type="number"
             min="0.01"
             step="any"
-            placeholder={
-              reports.estimated_quantity
-                ? number(reports.estimated_quantity)
-                : "e.g. 12"
-            }
+            required
+            placeholder="e.g. 12"
+          />
+          <small>
+            {t("Enter the quantity you confirm is available to sell.")}
+          </small>
+        </label>
+        <label>
+          {t("Asking price per tonne (₹)")}
+          <input
+            name="asking_price_per_tonne_inr"
+            type="number"
+            min="0.01"
+            step="any"
+            required
+            placeholder="e.g. 2200"
+          />
+          <small>
+            {t("Your own asking price; recommendations remain optional.")}
+          </small>
+        </label>
+        <label>
+          {t("State")}
+          <input
+            type="text"
+            name="state"
+            required
+            defaultValue={profile?.state ?? ""}
+            placeholder={t("e.g. Punjab")}
+          />
+        </label>
+        <label>
+          {t("District")}
+          <input
+            type="text"
+            name="district"
+            required
+            defaultValue={profile?.district ?? ""}
+            placeholder={t("e.g. Ludhiana")}
           />
         </label>
         <label>
@@ -250,31 +469,64 @@ export default function FarmerForm({ farmerId, onSave }) {
         <label className="full">
           {t("Where is the residue stored?")}
           <select required name="storage_conditions">
-            <option value="In the field">{t("In the field")}</option>
-            <option value="Covered">{t("Covered")}</option>
-            <option value="Indoors">{t("Indoors")}</option>
-            <option value="Uncovered pile">{t("Uncovered pile")}</option>
+            {storageConditions.map((condition) => (
+              <option key={condition} value={condition}>
+                {t(condition)}
+              </option>
+            ))}
           </select>
         </label>
+        <div className="full actions">
+          <button
+            type="button"
+            className="button secondary"
+            onClick={useDeviceLocation}
+          >
+            {t("Use my location")}
+          </button>
+          <small>
+            {locStatus ||
+              t(
+                "Optional. Without coordinates, regional fire risk and distance matching may be unavailable.",
+              )}
+          </small>
+        </div>
+        <label>
+          {t("Field latitude (optional)")}
+          <input
+            name="latitude"
+            type="number"
+            min="-90"
+            max="90"
+            step="any"
+            value={latInput}
+            onChange={(event) => setLatInput(event.target.value)}
+            placeholder="e.g. 30.901"
+          />
+        </label>
+        <label>
+          {t("Field longitude (optional)")}
+          <input
+            name="longitude"
+            type="number"
+            min="-180"
+            max="180"
+            step="any"
+            value={lonInput}
+            onChange={(event) => setLonInput(event.target.value)}
+            placeholder="e.g. 75.857"
+          />
+        </label>
         <details className="full estimate">
-          <summary>{t("Estimate quantity from land area")}</summary>
+          <summary>{t("Estimate gross residue from land area (optional)")}</summary>
           <div className="form-grid">
             <label>
               {t("Land area (acres)")}
-              <input type="number" min="0.01" step="any" name="land_area" />
-            </label>
-            <label>
-              {t("Crop yield (tonnes per acre)")}
-              <input type="number" min="0.01" step="any" name="crop_yield" />
-            </label>
-            <label>
-              {t("Residue-to-crop ratio")}
               <input
                 type="number"
                 min="0.01"
                 step="any"
-                name="residue_ratio"
-                placeholder={t("e.g. 1.2")}
+                name="land_area_acres"
               />
             </label>
             <button
@@ -282,12 +534,12 @@ export default function FarmerForm({ farmerId, onSave }) {
               value="estimate"
               formNoValidate
             >
-              {t("Estimate quantity")}
+              {t("Estimate residue")}
             </button>
           </div>
           {reports.estimated_quantity && (
             <p role="status">
-              {t("Estimated residue:")}{" "}
+              {t("Estimated gross residue (not auto-published as saleable):")}{" "}
               <strong>
                 {number(reports.estimated_quantity)} {t("tonnes")}
               </strong>
@@ -304,25 +556,23 @@ export default function FarmerForm({ farmerId, onSave }) {
             {t("Crop photo (optional)")}
             <small>
               {t(
-                "Choose a clear photo of the straw. JPEG, PNG, or WebP, up to 10 MB.",
+                "Choose a clear photo of the straw. JPEG or PNG, up to 10 MB.",
               )}
             </small>
             <input
               type="file"
               name="photo"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png"
               onChange={(event) => {
                 const image = event.target.files[0];
                 if (
                   image &&
-                  (!["image/jpeg", "image/png", "image/webp"].includes(
-                    image.type,
-                  ) ||
+                  (!["image/jpeg", "image/png"].includes(image.type) ||
                     image.size > 10 * 1024 * 1024)
                 ) {
                   event.target.value = "";
                   setFile(null);
-                  setError(t("Choose a JPEG, PNG, or WebP image under 10 MB."));
+                  setError(t("Choose a JPEG or PNG image under 10 MB."));
                   return;
                 }
                 setFile(image ?? null);
@@ -337,7 +587,7 @@ export default function FarmerForm({ farmerId, onSave }) {
       {file && demo && (
         <p className="muted">
           {t(
-            "Demo quality results are examples. Your photo stays on this device.",
+            "Demo visual results are examples. Your photo stays on this device.",
           )}
         </p>
       )}
@@ -359,8 +609,9 @@ export default function FarmerForm({ farmerId, onSave }) {
           className="button secondary"
           value="assess"
           disabled={Boolean(busy)}
+          formNoValidate
         >
-          {t("Check quality & risk")}
+          {t("Check photo & risk")}
         </button>
       </div>
     </form>
