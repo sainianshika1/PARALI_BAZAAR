@@ -25,6 +25,7 @@ import QualityCard from "../components/QualityCard";
 import RiskCard from "../components/RiskCard";
 import OrderCard from "../components/OrderCard";
 import ImpactCard from "../components/ImpactCard";
+import BankAccountCard from "../components/BankAccountCard";
 import LoginView from "../components/LoginView";
 import { api, demo, getState, money, number, readOrders } from "../api";
 
@@ -658,6 +659,7 @@ export default function Dashboard({ role }) {
     listings: farmer ? t("My listings") : t("My requirements"),
     matches: farmer ? t("Find buyers") : t("Find farmers"),
     orders: t("Offers & orders"),
+    payments: t("Payments"),
     impact: t("Environmental impact"),
   };
   return (
@@ -930,6 +932,13 @@ export default function Dashboard({ role }) {
                           orders: t(
                             "Review purchase offers and follow their progress.",
                           ),
+                          payments: farmer
+                            ? t(
+                                "Link your bank account and track simulated payouts.",
+                              )
+                            : t(
+                                "Review simulated buyer payments and payout history.",
+                              ),
                           impact: t(
                             "Results from completed and verified orders.",
                           ),
@@ -1267,6 +1276,9 @@ export default function Dashboard({ role }) {
                           : state.farmers.find((item) =>
                               sameId(item.id, residue?.farmer_id),
                             )?.name;
+                        const farmerBank = api.getBankAccount(
+                          residue?.farmer_id ?? order.farmer_id,
+                        );
                         return (
                           <OrderCard
                             key={order.id}
@@ -1276,7 +1288,11 @@ export default function Dashboard({ role }) {
                                 order.crop_type ??
                                 residue?.crop_type ??
                                 requirement?.crop_type,
+                              quality_requirements:
+                                order.quality_requirements ??
+                                requirement?.quality_requirements,
                               partner: order.partner ?? partner,
+                              farmer_bank: farmerBank,
                             }}
                             role={role}
                             actorId={profileId}
@@ -1302,6 +1318,180 @@ export default function Dashboard({ role }) {
                   )}
                 </>
               )}
+              {tab === "payments" && (() => {
+                const myBank = farmer ? api.getBankAccount(profileId) : null;
+                const paymentOrders = orders.filter(
+                  (order) =>
+                    order.pickup?.funds_status === "secured_simulated" ||
+                    order.pickup?.payment_status === "paid_simulated" ||
+                    order.status?.toLowerCase() === "completed",
+                );
+                const securedTotal = paymentOrders
+                  .filter(
+                    (o) =>
+                      o.status?.toLowerCase() !== "completed" &&
+                      o.pickup?.payout_status !== "paused",
+                  )
+                  .reduce((sum, o) => {
+                    const qty = Number(
+                      o.pickup?.net_weight_t ??
+                        o.offered_quantity_t ??
+                        o.accepted_quantity ??
+                        0,
+                    );
+                    const p = Number(
+                      o.agreed_price_per_tonne_inr ??
+                        o.offered_price_per_tonne_inr ??
+                        o.offered_price ??
+                        0,
+                    );
+                    return sum + qty * p;
+                  }, 0);
+                const releasedTotal = paymentOrders
+                  .filter((o) => o.status?.toLowerCase() === "completed")
+                  .reduce((sum, o) => {
+                    const qty = Number(
+                      o.actual_quantity_delivered_t ??
+                        o.pickup?.net_weight_t ??
+                        o.offered_quantity_t ??
+                        o.accepted_quantity ??
+                        0,
+                    );
+                    const p = Number(
+                      o.agreed_price_per_tonne_inr ??
+                        o.offered_price_per_tonne_inr ??
+                        o.offered_price ??
+                        0,
+                    );
+                    return sum + qty * p;
+                  }, 0);
+                return (
+                  <div className="payments-view">
+                    <div className="pickup-demo-banner">
+                      {t("Demo only — no money moved")}
+                    </div>
+                    <div className="two-col">
+                      <article className="panel metric">
+                        <strong>{money(securedTotal)}</strong>
+                        <span>{t("Funds secured — simulated")}</span>
+                      </article>
+                      <article className="panel metric">
+                        <strong>{money(releasedTotal)}</strong>
+                        <span>
+                          {farmer
+                            ? t("Payout released — simulated")
+                            : t("Total paid — simulated")}
+                        </span>
+                      </article>
+                    </div>
+                    {farmer && (
+                      <BankAccountCard
+                        farmerId={profileId}
+                        account={myBank}
+                        onSave={() => setState(getState())}
+                      />
+                    )}
+                    <section className="journal-table-section">
+                      <h2>{t("Payment & payout history")}</h2>
+                      {paymentOrders.length ? (
+                        <div className="panel journal-table-wrap">
+                          <table className="journal-table">
+                            <thead>
+                              <tr>
+                                <th>{t("Order")}</th>
+                                <th>{t("Method / Bank")}</th>
+                                <th>{t("Amount")}</th>
+                                <th>{t("Status")}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {[...paymentOrders].reverse().map((order) => {
+                                const qty = Number(
+                                  order.actual_quantity_delivered_t ??
+                                    order.pickup?.net_weight_t ??
+                                    order.offered_quantity_t ??
+                                    order.accepted_quantity ??
+                                    0,
+                                );
+                                const p = Number(
+                                  order.agreed_price_per_tonne_inr ??
+                                    order.offered_price_per_tonne_inr ??
+                                    order.offered_price ??
+                                    0,
+                                );
+                                const done =
+                                  order.status?.toLowerCase() === "completed";
+                                const paused =
+                                  order.pickup?.payout_status === "paused";
+                                return (
+                                  <tr key={order.id}>
+                                    <td>
+                                      <div className="crop-meta">
+                                        <span className="crop-title">
+                                          {t("Order #")}
+                                          {order.id}
+                                        </span>
+                                        {order.pickup?.payment_ref && (
+                                          <span className="crop-sub">
+                                            {order.pickup.payment_ref}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td>
+                                      <div className="crop-meta">
+                                        <span className="crop-title">
+                                          {order.pickup?.payment_method
+                                            ? t(order.pickup.payment_method)
+                                            : t("Demo escrow")}
+                                        </span>
+                                        {order.pickup?.recipient_bank_label && (
+                                          <span className="crop-sub">
+                                            {order.pickup.recipient_bank_label}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td className="qty-cell">
+                                      {money(qty * p)}
+                                    </td>
+                                    <td>
+                                      <span
+                                        className={
+                                          "pill " +
+                                          (paused
+                                            ? "high"
+                                            : done
+                                              ? "listed"
+                                              : "medium")
+                                        }
+                                      >
+                                        {paused
+                                          ? t("Paused")
+                                          : done
+                                            ? t("Released (demo)")
+                                            : t("Secured (demo)")}
+                                      </span>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <Empty title={t("No payment records yet")}>
+                          <p>
+                            {t(
+                              "Payments appear here after a buyer passes pickup inspection.",
+                            )}
+                          </p>
+                        </Empty>
+                      )}
+                    </section>
+                  </div>
+                );
+              })()}
               {tab === "impact" &&
                 (dataError ? (
                   <div className="error" role="alert">

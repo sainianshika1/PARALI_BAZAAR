@@ -10,6 +10,7 @@ import {
   BarChart3,
   LogOut,
   Building2,
+  Wallet,
 } from "lucide-react";
 import { demo } from "../api";
 
@@ -37,6 +38,7 @@ const navItems = (role) => [
     Users,
   ],
   ["orders", t("Offers & orders"), Leaf],
+  ["payments", t("Payments"), Wallet],
   ["impact", t("Impact"), BarChart3],
 ];
 

@@ -598,3 +598,216 @@ details .assessment{margin-top:8px}
   .demo{display:none}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
+/* Pickup & Simulated Settlement Flow */
+.pickup-card{gap:14px}
+.pickup-demo-banner{
+  display:inline-flex;
+  width:fit-content;
+  align-items:center;
+  padding:4px 11px;
+  border-radius:999px;
+  background:#f8ecd0;
+  border:1px solid #e2ca8f;
+  color:#6c460e;
+  font-size:.78rem;
+  font-weight:700;
+}
+.pickup-stepper{
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:6px;
+  padding:10px 8px;
+  border-radius:12px;
+  background:#f6f1e4;
+  border:1px solid #e5dac0;
+}
+.pickup-step{
+  display:grid;
+  justify-items:center;
+  gap:4px;
+  text-align:center;
+  color:#7c7462;
+}
+.pickup-step span{
+  display:inline-grid;
+  place-items:center;
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  font-size:.78rem;
+  font-weight:800;
+  background:#e6decb;
+  color:#5b5446;
+}
+.pickup-step small{font-size:.72rem;font-weight:600;line-height:1.15}
+.pickup-step.active span{background:#b54d1b;color:#fff}
+.pickup-step.active small{color:#8f3710;font-weight:800}
+.pickup-step.done span{background:#1c4430;color:#fff}
+.pickup-step.done small{color:#1c4430}
+.pickup-section{
+  display:grid;
+  gap:10px;
+  padding:14px;
+  border-radius:12px;
+  background:#faf6ec;
+  border:1px solid #e5dac0;
+}
+.pickup-section h4{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin:0;
+  font-size:.98rem;
+  font-weight:800;
+  color:#1c3f2e;
+  font-family:Manrope,system-ui,sans-serif;
+}
+.pickup-terms-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px 14px;
+}
+.pickup-terms-grid div{display:grid;gap:2px}
+.pickup-terms-grid small{font-size:.78rem;color:#665e4d}
+.pickup-terms-grid strong{font-size:.98rem;color:#1e2f23}
+.pickup-quality-ref{margin:0;font-size:.88rem;color:#3d4436}
+.pickup-status-banner{
+  display:flex;
+  align-items:flex-start;
+  gap:11px;
+  padding:12px 14px;
+  border-radius:12px;
+  border:1px solid transparent;
+}
+.pickup-status-banner strong{display:block;font-size:.96rem}
+.pickup-status-banner small{display:block;font-size:.8rem}
+.pickup-status-banner p{margin:4px 0 0;font-size:.88rem}
+.pickup-status-banner.secured{background:#fcf1d6;border-color:#e2be6e;color:#6b460a}
+.pickup-status-banner.released{background:#e4f2e6;border-color:#a8cfb0;color:#184a2a}
+.pickup-status-banner.danger{background:#fbeae4;border-color:#e6b8a8;color:#862a14}
+.pickup-checklist{display:grid;gap:8px}
+.pickup-check-item{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:8px 10px;
+  border-radius:9px;
+  background:#fff;
+  border:1px solid #e2d8c0;
+  font-size:.9rem;
+  font-weight:600;
+  color:#233024;
+  cursor:pointer;
+}
+.pickup-check-item input{width:18px;height:18px;accent-color:#1c4430;flex:none}
+.pickup-reason-box{display:grid;gap:10px;padding:12px;border-radius:10px;background:#fff;border:1px solid #e2d8c0}
+.pickup-reason-box label{display:grid;gap:5px;font-size:.88rem;font-weight:700;color:#1c3f2e}
+.pickup-reason-box input{min-height:40px;padding:7px 10px;border:1px solid #cfc4ab;border-radius:8px;background:#fffdf8}
+.pickup-net-weight{margin:0;font-size:.94rem;color:#1c4430}
+.pickup-weight-confirm{display:grid;gap:9px;padding-top:10px;border-top:1px solid #e2d8c0}
+.pickup-weight-confirm p{margin:0;font-size:.94rem}
+.pickup-otp-farmer{
+  display:grid;
+  gap:6px;
+  justify-items:start;
+  padding:14px;
+  border-radius:11px;
+  background:#fffdf6;
+  border:1px dashed #b54d1b;
+}
+.pickup-otp-value{
+  font-family:Manrope,system-ui,sans-serif;
+  font-size:1.85rem;
+  letter-spacing:.22em;
+  color:#1c4430;
+}
+.pickup-otp-warning{margin:0;font-size:.86rem;font-weight:700;color:#9b3711}
+.pickup-receipt{display:grid;gap:10px}
+.pickup-receipt-rows{
+  display:grid;
+  gap:6px;
+  padding:12px 14px;
+  border-radius:12px;
+  background:#fff;
+  border:1px solid #dfd3ba;
+}
+.pickup-receipt-rows div{
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  font-size:.9rem;
+  color:#3c4338;
+}
+.pickup-receipt-rows .total-row{
+  padding-top:8px;
+  margin-top:4px;
+  border-top:1px solid #e6dcc6;
+  font-size:1rem;
+  color:#1c3f2e;
+}
+.pickup-dispute-wrap{padding-top:6px;border-top:1px solid #ece3cf}
+.dispute-link{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 10px;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:#9b3711;
+  font-size:.86rem;
+  font-weight:700;
+}
+.dispute-link:hover{background:#fbeae4}
+
+/* Bank Account & Simulated Payments */
+.payments-view{display:grid;gap:20px}
+.bank-card{display:grid;gap:16px}
+.bank-summary{display:grid;gap:16px}
+.bank-summary-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+  gap:14px;
+  padding:16px;
+  border-radius:12px;
+  background:#f7f2e5;
+  border:1px solid #e2d6bc;
+}
+.bank-summary-grid div{display:grid;gap:3px}
+.bank-summary-grid strong{display:inline-flex;align-items:center;gap:6px;color:#1c3f2e;font-size:1rem}
+.mono-num{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.04em}
+.bank-recipient-line{display:inline-flex;align-items:center;gap:5px;margin-top:4px;font-weight:600;color:#4a330c}
+.pay-demo-box{
+  display:flex;
+  align-items:flex-end;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-top:10px;
+  padding-top:10px;
+  border-top:1px solid #e5cb8d;
+}
+.pay-demo-box label{
+  display:grid;
+  gap:4px;
+  flex:1;
+  min-width:190px;
+  font-size:.82rem;
+  font-weight:700;
+  color:#5c3c0a;
+}
+.pay-demo-box select{
+  min-height:40px;
+  padding:6px 10px;
+  border-radius:8px;
+  border:1px solid #d4b876;
+  background:#fffdf7;
+  color:#3c2808;
+  font-weight:600;
+}
+.receipt-meta{
+  padding-top:6px;
+  font-size:.8rem;
+  color:#5d584b;
+  flex-wrap:wrap;
+}

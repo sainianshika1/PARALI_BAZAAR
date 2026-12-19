@@ -14,6 +14,7 @@ const sample = {
       state: "Punjab",
     },
   ],
+  bankAccounts: {},
   owners: [
     {
       id: 1,
@@ -120,6 +121,7 @@ const liveState = {
   residues: [],
   requirements: [],
   orders: [],
+  bankAccounts: {},
   session: { farmer: null, owner: null },
 };
 
@@ -143,6 +145,7 @@ export const getState = () => {
     const merged = {
       ...structuredClone(demo ? sample : liveState),
       ...parsed,
+      bankAccounts: parsed?.bankAccounts ?? {},
       session: {
         farmer: null,
         owner: null,
@@ -469,6 +472,88 @@ export const api = {
     });
     save(state);
     return updatedOrder;
+  },
+  savePickupProgress: (id, patch) => {
+    const state = getState();
+    let updatedOrder = null;
+    state.orders = state.orders.map((order) => {
+      if (String(order.id) !== String(id)) return order;
+      updatedOrder = {
+        ...order,
+        pickup: {
+          ...(order.pickup ?? {}),
+          ...patch,
+        },
+      };
+      return updatedOrder;
+    });
+    save(state);
+    return updatedOrder;
+  },
+  getBankAccount: (farmerId) => {
+    if (farmerId == null) return null;
+    return getState().bankAccounts?.[String(farmerId)] ?? null;
+  },
+  saveBankAccount: (farmerId, details) => {
+    if (farmerId == null) throw new Error(t("Please log in first."));
+    const accountNumber = String(details.account_number ?? "").replace(/\D/g, "");
+    const confirmNumber = String(details.confirm_account_number ?? "").replace(/\D/g, "");
+    const ifsc = String(details.ifsc ?? "").trim().toUpperCase();
+    const holderName = String(details.holder_name ?? "").trim();
+    const bankName = String(details.bank_name ?? "").trim();
+    const upiId = String(details.upi_id ?? "").trim();
+
+    if (!holderName) throw new Error(t("Enter the account holder name."));
+    if (!bankName) throw new Error(t("Enter the bank name."));
+    if (!/^\d{9,18}$/.test(accountNumber))
+      throw new Error(t("Enter a valid bank account number (9 to 18 digits)."));
+    if (accountNumber !== confirmNumber)
+      throw new Error(t("Account numbers do not match."));
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc))
+      throw new Error(t("Enter a valid IFSC code (e.g. SBIN0001234)."));
+
+    const last4 = accountNumber.slice(-4);
+    const saved = {
+      holder_name: holderName,
+      bank_name: bankName,
+      masked_account: "•••• •••• " + last4,
+      last4,
+      ifsc,
+      upi_id: upiId || null,
+      verified_demo: true,
+      updated_at: new Date().toISOString(),
+    };
+    const state = getState();
+    state.bankAccounts = {
+      ...(state.bankAccounts ?? {}),
+      [String(farmerId)]: saved,
+    };
+    save(state);
+    return saved;
+  },
+  removeBankAccount: (farmerId) => {
+    if (farmerId == null) return;
+    const state = getState();
+    if (state.bankAccounts) {
+      delete state.bankAccounts[String(farmerId)];
+      save(state);
+    }
+  },
+  recordDemoPayment: (orderId, { method, amount, recipientBank }) => {
+    const ref =
+      "TXN-DEMO-" +
+      String(Date.now()).slice(-6) +
+      Math.floor(10 + Math.random() * 89);
+    return api.savePickupProgress(orderId, {
+      payment_status: "paid_simulated",
+      payment_method: method,
+      payment_amount_inr: amount,
+      payment_ref: ref,
+      payment_at: new Date().toISOString(),
+      recipient_bank_label: recipientBank
+        ? `${recipientBank.bank_name} (${recipientBank.masked_account})`
+        : null,
+    });
   },
   recommend: async (data) =>
     demo
