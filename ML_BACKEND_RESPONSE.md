@@ -1,10 +1,10 @@
 # PARALI_BAZAAR — FINAL AI/ML AND MARKETPLACE BACKEND HANDOFF
 
 **Audience:** Member 2 (FastAPI/PostgreSQL)
-**Status:** Source-checked integration handoff, 18 December 2026
-**Scope:** Six implemented Python service modules, offline training code, current ML requirements, and saved model artifacts. FastAPI routes, database schemas, S3, agents and deployment are not verified as implemented.
+**Status:** Source-checked integration handoff, updated 19 December 2026
+**Scope:** Six implemented Python service modules, offline training code, current ML requirements, and saved model artifacts. The API paths and adapter mappings in §11 reflect the latest backend agreements, but FastAPI routes, database schemas, S3, agent integration and deployment are not verified as implemented.
 
-The function contracts below reflect the current source, not proposed implementations. Examples identify synthetic/test data where applicable. Final smoke checks used the actual local crop-yield/coefficient CSVs for residue estimation, synthetic marketplace/transaction records, synthetic mocked weather, and an in-memory generated image. No training, dataset preparation, live weather request, AWS call, or database/API integration was performed.
+The function contracts below reflect the current source, not proposed service implementations. Examples identify synthetic/test data where applicable. The permanent ML test suite was rerun on 19 December 2026; see §13 for the command and result. Tests/smoke checks use the actual local crop-yield/coefficient CSVs for residue estimation, synthetic marketplace/transaction records, mocked weather, and generated in-memory images. No training, dataset preparation, live weather request, AWS call, or database/API integration was performed.
 
 ## 1. Residue estimator — implemented
 
@@ -359,7 +359,7 @@ Every listed field is required, including for inactive or otherwise ineligible r
 
 | Field | Accepted type | Rules |
 |---|---|---|
-| `buyer_id` | non-empty `str` or `int` | Booleans rejected. Use the purchasing-requirement ID, not necessarily the owner-profile ID. |
+| `buyer_id` | non-empty `str` or `int` | Booleans rejected. This is the service's sole buyer identifier and is copied into each `match_buyers()` result; the service does not define whether the API adapter maps it to a requirement UUID or owner-profile UUID. That outward mapping remains unresolved. |
 | `factory_name` | non-empty `str` | Usually mapped from factory-owner profile. |
 | `accepted_crop_types` | non-empty `list` or `tuple` of strings | Every value must be Rice, Wheat, Maize, or Barley, case-insensitive. |
 | `required_quantity_t` | `int` or `float` | Finite and > 0 tonnes. Pass remaining buyer demand if earlier purchases should reduce it. The function does not reduce demand. |
@@ -470,7 +470,7 @@ These are explicitly synthetic buyer/listing records used for a smoke example, n
 - Example failure: `match_buyers(valid_listing, [{"buyer_id": "bad"}])` raises `ValueError` naming the missing required buyer fields.
 - Recommended HTTP mapping: Pydantic request validation and service `TypeError`/`ValueError` → 422 for client data. Invalid server-side `SCORING_WEIGHTS` is a deployment/configuration error and should be logged as 500, not blamed on the caller.
 - Synchronous, lightweight CPU only; no network, timeout, retry, model, environment variable, or database access.
-- `GET /matches/farmer/{id}` can query the listing and candidate buyer requirements, convert them to the above dictionaries, call the service, and return the list. Use all records in the intended eligible comparison set because distance/price scores are set-relative.
+- `GET /matches/farmer/{listing_id}` can query the listing and candidate buyer requirements, convert them to the above dictionaries, and call the service. `match_buyers()` returns a Python list internally; the planned FastAPI adapter wraps it as `{"items": [...]}`. Use all records in the intended eligible comparison set because distance/price scores are set-relative.
 
 ### Owner-side reverse matching: `match_farmers()`
 
@@ -756,7 +756,9 @@ If any positive delivered crop lacks a valid compatible factor or evidenced coun
 
 ### Economic and commission outputs
 
-`economic_impact` uses actual delivered quantities and actual/agreed transaction prices. It returns `currency`, `actual_gross_earnings_inr`, `known_actual_gross_earnings_subtotal_inr`, `actual_net_earnings_inr`, `transactions_with_actual_prices`, `transactions_with_recorded_expenses`, `gross_earnings_complete`, `net_earnings_complete`, and `net_earnings_unavailable_reason`. Net is null unless actual expenses are recorded for every counted transaction. This net field is before platform commission; commission-adjusted farmer net is reported separately.
+`economic_impact` uses actual delivered quantities and actual/agreed transaction prices. It returns `currency`, `actual_gross_earnings_inr`, `known_actual_gross_earnings_subtotal_inr`, `actual_net_earnings_inr`, `transactions_with_actual_prices`, `transactions_with_recorded_expenses`, `gross_earnings_complete`, `net_earnings_complete`, and `net_earnings_unavailable_reason`. `actual_net_earnings_inr` is gross earnings minus recorded actual expenses, and is null unless actual expenses are recorded for every counted transaction. Those recorded expenses may already include farmer commission, so this field is not universally “before commission.” Commission-adjusted farmer net is reported separately.
+
+The service validates supplied values and arithmetic but does not independently verify transaction-price or expense provenance. The backend must select verified completed-transaction and settlement records before calling it; only the separate commission payment records have an explicit `verified` input that the service checks.
 
 `commission_impact` returns exactly: `currency`, `total_gross_transaction_value_inr`, `total_farmer_commission_inr`, `total_buyer_commission_inr`, `total_platform_commission_inr`, `total_farmer_proceeds_after_commission_inr`, `total_buyer_payable_amount_inr`, `calculated_farmer_commission_inr`, `calculated_buyer_commission_inr`, `calculated_platform_commission_inr`, `known_recorded_farmer_commission_subtotal_inr`, `known_recorded_buyer_commission_subtotal_inr`, `total_farmer_net_earnings_after_commission_and_other_expenses_inr`, `actual_collected_farmer_commission_inr`, `actual_collected_buyer_commission_inr`, `actual_collected_platform_commission_revenue_inr`, `verified_collected_platform_commission_subtotal_inr`, `commission_data_coverage`, `commission_unavailable_reasons`, `farmer_net_earnings_unavailable_reasons`, `payment_data_coverage`, and `payment_unavailable_reasons`. Monetary values are INR numbers rounded to two decimals or `null`; reason fields are string arrays; coverage is an object containing the exact counts/booleans listed below. Missing required historical rates, amounts or prices produce null aggregate values and coverage reasons; current default rates are never substituted. Recorded side amounts are checked against the calculation from transaction-specific rates and price.
 
@@ -814,13 +816,13 @@ Example excerpt from a **synthetic completed delivery** with no supplied emissio
 
 The service uses the Python standard library plus relative imports of `calculate_earnings()` and `calculate_transaction_commission()` from `earnings_calculator.py`. It has no database, network, model or external dataset dependency. Backend must query and scope completed transactions, map actual settlement/delivery fields, and retain payment and evidence provenance.
 
-## 7. S3 service — ownership and contract pending
+## 7. S3 service — AWS ownership assigned; interface and integration pending
 
-`backend/services/s3_service.py` is empty. No S3 function, bucket name, region, credentials, policy, environment variable, or returned storage reference is implemented or verified. S3 ownership is not confirmed, so this document does not invent an upload/download signature or success/failure response.
+AWS infrastructure and deployment are assigned to the ML/AWS team. `backend/services/s3_service.py` is empty. No S3 function, bucket name, region, credentials, policy, environment variable, or returned storage reference is implemented or verified. The exact S3 interface, storage/access policy, and backend upload/access integration remain to be coordinated with Member 2; this document does not invent an upload/download signature or success/failure response.
 
 Decisions required before photo upload is finalized:
 
-1. Which member owns implementation, deployment, and AWS account/IAM configuration?
+1. Coordinate AWS account/IAM provisioning with the ML/AWS team and backend integration with Member 2.
 2. Private bucket and object access policy; public access should not be assumed.
 3. Bucket region, key naming/prefix, encryption, lifecycle/retention and deletion policy.
 4. Whether API uploads bytes directly or issues presigned upload/download URLs; URL expiry and authorization.
@@ -830,9 +832,9 @@ Decisions required before photo upload is finalized:
 
 Until agreed, the quality route can accept upload bytes and return measurements without claiming persistent storage. The UI should not assume an image URL or a working S3 upload.
 
-## 8. AI agents — Member 3 scope; contracts unavailable
+## 8. Agent recommendation — integration context only
 
-`backend/agents/tools.py`, `backend/agents/coordinator.py`, and `backend/agents/prompts.py` are empty in this workspace. Member 3 owns the agents. No function/tool names, signatures, model IDs, prompt schema, network behavior, side effects, environment variables, or errors are available to verify. Member 3 must supply these contracts before `POST /agent/recommend` is connected. No agent behavior or example response is invented here.
+`POST /agent/recommend` is a planned integration endpoint. Agent implementation and its service contract belong to Member 3; route integration belongs to Member 2. This handoff does not inspect or define an agent entry point, payload/response schema, configuration, secrets, or failure behavior. Obtain the verified contract from Member 3 before integration; do not return a placeholder success.
 
 ## 9. Training pipeline and saved model metadata — implemented offline artifacts
 
@@ -917,7 +919,9 @@ The current project virtualenv is Python **3.13.9**. Installed distributions wer
 
 `requirements-ml.txt` contains exactly these five pins. It intentionally excludes standard-library modules, FastAPI/database packages, AWS/agent packages, and transitive dependencies supplied by the package installers. The model metadata's lower minimum-version declarations (`Python >=3.10`, NumPy >=1.26, pandas >=2.0, scikit-learn >=1.4, joblib >=1.3) do **not** certify the pickle across those ranges: `risk_predictor.py` rejects a scikit-learn version different from 1.10.0.
 
-**Member 2 environment integration:** keep Python 3.13.9 for this verified environment and include/merge `requirements-ml.txt` into the combined backend environment (for example, reference it from the eventual combined requirements file). Resolve FastAPI/Pydantic/SQLAlchemy pins against these exact ML pins; do not silently upgrade/downgrade scikit-learn or retrain/replace the artifact as part of API setup. This report does not install packages. FastAPI and database dependencies are not declared by the ML requirements file.
+**Member 2 environment integration:** Member 2's Dockerfile uses Python `3.13-slim`; the verified local Python version and combined environment target are Python 3.13.9. Linux runtime compatibility remains unverified. The repository virtual environment was verified as Python 3.13.9; `pip check` reported no broken requirements. The backend constraints used for the recorded combined resolution were `fastapi>=0.115,<1.0`, `uvicorn[standard]>=0.34,<1.0`, `SQLAlchemy>=2.0,<3.0`, `psycopg[binary]>=3.2,<4.0`, and `pydantic-settings>=2.0,<3.0`. A combined dependency-resolution dry run using those constraints and the unchanged ML pins resolved successfully to FastAPI 0.168.3, Uvicorn 0.58.0, SQLAlchemy 2.1.10, Psycopg 3.3.10, and Pydantic-settings 2.16.4. No packages were installed or upgraded. The dry run does not establish combined runtime compatibility. Keep Python 3.13.9 for the verified model environment, do not silently change the ML pins or retrain/replace the artifact, and finalize a combined lock before deployment.
+
+The backend requirements/resolution did not include `python-multipart`, which is needed by FastAPI to parse the planned multipart image-upload endpoint. Member 2 must add and resolve that backend dependency; it has not been installed or added by this ML handoff. Agent dependencies are managed separately by Member 3.
 
 ### Required files and import behavior
 
@@ -938,35 +942,239 @@ Open-Meteo access uses standard-library `urllib`, requires outbound network acce
 
 Risk prediction performs blocking network I/O followed by synchronous CPU inference. Image analysis and residue estimation are synchronous CPU/disk work. Use ordinary `def` FastAPI routes or explicitly offload these calls from an `async def` event loop. Matching, price, earnings and impact calculations are synchronous local work.
 
-## 11. Recommended FastAPI integration flows (proposed endpoints; no routes implemented)
+## 11. Planned FastAPI routes and confirmed adapter agreements (not implemented)
 
-The endpoint names below are recommendations only. No FastAPI route, Pydantic schema, ORM model, authorization flow, or database integration was verified in this workspace.
+The paths and mappings below record the latest backend agreements and intended API response shapes. They are **planned contracts, not implemented routes**: no FastAPI route, Pydantic schema, ORM model, authorization flow, or database integration was verified here. API examples are illustrative; marketplace identifiers/records are synthetic. The API request fields are distinct from the service's internal Python arguments.
 
-| Recommended endpoint | Service call / adapter responsibility |
-|---|---|
-| `POST /predict/residue` | Validate request; map crop/state/district/area and only evidence-backed optional recovery inputs to `estimate_residue`. Keep farmer-confirmed `available_quantity_t` separately in the listing. |
-| `POST /predict/risk` | Accept coordinates and optional date; call `predict_fire_risk`; send a truthful unavailable/error response rather than stale weather or prediction. |
-| `POST /quality/analyze` | Accept multipart JPEG/PNG, enforce upload limits, pass bytes to `analyze_quality`; no persistent image URL is available until S3 is implemented. |
-| `GET /matches/farmer/{listing_id}` | Query one listing and a scoped buyer requirement set, map to `match_buyers`, return ranked results. |
-| `GET /matches/owner/{buyer_requirement_id}` | Query one requirement and scoped remaining farmer listings, map to `match_farmers`, return ranked results. |
-| `POST /pricing/recommendation` | Query the target farmer listing plus buyer offers and remaining supply from the same local market/period; map harvest date/storage/clearance and explicit `calculation_date` to `recommend_dynamic_price`. Return unavailable status/reason unchanged. |
-| `POST /orders` or order-confirmation flow | In a database transaction, recheck and reserve buyer demand and farmer supply; persist negotiated `agreed_price_per_tonne_inr` and transaction-specific commission rates/amounts. Do not treat match or price recommendations as reservations or accepted prices. |
-| `POST /orders/{id}/delivery` | Persist actual delivered quantity, delivery confirmation, completion timestamp, actual expenses and payment records. Calculate commission from the final agreed amount; preserve the rates and amounts on the order. |
-| `GET /impact` | Query completed, delivery-confirmed transactions and supply only verified emission/counterfactual evidence. Return null emissions and coverage reasons when evidence is incomplete. |
+| Planned endpoint | API request / backend adapter | ML service mapping and response |
+|---|---|---|
+| `POST /predict/residue` | JSON: `crop_type`, `state`, `district`, `area_ha`; optional evidence-backed `recoverable_fraction`, `recovery_source`, `reserved_or_committed_t`. | Call `estimate_residue()` with keyword arguments; return its full existing JSON object (see §1). `estimates.generated_residue_t` is estimated gross dry residue, never farmer-confirmed saleable quantity. |
+| `POST /predict/risk` | JSON: `latitude`, `longitude`, optional `prediction_date` as `YYYY-MM-DD`. | Call `predict_fire_risk(latitude, longitude, prediction_date)`; return its existing JSON (see §2). This synchronous call performs blocking weather work and must run in a worker thread or synchronous route, not directly on an async event loop. |
+| `POST /quality/analyze` | Multipart JPEG/PNG file. The multipart field name is a backend route choice and is not agreed here. Backend must enforce the byte limit before reading an excessively large upload into memory. | Pass the bytes to `analyze_quality(image_bytes)` and return its existing visual-analysis JSON (see §3). Image storage/access is separate and remains pending S3 integration. |
+| `GET /matches/farmer/{listing_id}` | No request body. Backend loads the farmer listing and eligible purchasing requirements. Listing fields: `listing_id`, `crop_type`, farmer-confirmed `available_quantity_t`, `latitude`, `longitude`, `clearance_deadline`. Each requirement is mapped to the `match_buyers()` buyer fields documented in §4. | `match_buyers()` returns a Python list internally; the planned FastAPI adapter wraps it as `{"items": [...]}`. Results are recommendations only; no stock/demand reservation or order creation. |
+| `GET /matches/owner/{requirement_id}` | `requirement_id` is the purchasing-requirement record UUID, not the factory owner profile UUID. No request body. Backend loads that requirement and eligible listings. | Call `match_farmers(buyer_requirement, farmer_listings)` with the requirement UUID passed through the existing `buyer_id` input. Return `{"items": [...]}`; preserve all service fields, and have the adapter add `buyer_requirement_id` and the separate profile `owner_id` to each item. |
+| `POST /pricing/recommendation` | JSON: `listing_id`, optional `calculation_date` (`YYYY-MM-DD`). Backend loads the target listing, eligible buyer requirements, and local market supply records for a common scope/period. | Call `recommend_dynamic_price(farmer_listing, buyers, farmer_listings, calculation_date=...)`; return the existing pricing JSON (see §5). Recommendation remains separate from editable asking price and agreed transaction price. No market price is invented when eligible records are unavailable. |
+| `GET /impact` | No request body. Backend supplies completed, delivery-confirmed transaction records and only approved evidence. | Call `calculate_impact(completed_transactions, emission_factors_by_crop=...)`; return the existing JSON directly. Economic totals require actual verified source values; missing emission factor, compatible mass basis, or counterfactual evidence leaves environmental outputs unavailable with reasons. Delivery confirmation alone is not proof of prevented burning. |
+| `POST /agent/recommend` | Integration context only; endpoint ownership is Member 2 and agent implementation is Member 3. | No agent service mapping, request/response schema, or failure contract is defined in this ML handoff. |
 
-Services return dictionaries/lists or raise exceptions; they do not return API error envelopes. Recommended error mapping:
+### Request and response examples
 
-| Service error | API handling recommendation |
-|---|---|
-| Input `TypeError`/`ValueError` | 422 for invalid request/mapping data; distinguish server-side bad DB records/configuration in logs rather than blaming the caller. |
-| Missing residue CSV/model/dependency or incompatible model | 500/503 with safe client message; log server detail. |
-| `UnsupportedPredictionDateError` | 422 (or agreed unavailable response) with no stale prediction. |
-| `WeatherServiceError` | 504 for timeout; 502/503 for upstream failure/unavailable coverage, as appropriate. |
-| `InvalidImageError` | 400/415/413 according to invalid bytes, unsupported type or upload size. |
-| `ImageAnalysisError` | 500/503; do not return success-shaped analysis. |
-| Missing emission/payment evidence | Successful impact summary may contain null estimates and explicit coverage reasons; it is not a request-validation failure by itself. |
+#### `POST /predict/residue`
 
-Use `def` routes or a worker thread for blocking weather, image and file/dataframe work. Orders must enforce inventory/demand locking and idempotency in the database; recommendation services do not reserve or mutate records. Never expose stack traces, filesystem paths, credentials or provider internals in error responses.
+```json
+{
+  "crop_type": "Rice",
+  "state": "Punjab",
+  "district": "Ludhiana",
+  "area_ha": 1
+}
+```
+
+Response excerpt from the actual local CSV-backed service output (full object in §1):
+
+```json
+{
+  "crop": {"type": "Rice", "state": "Punjab", "district": "Ludhiana", "region": "Global default"},
+  "estimates": {
+    "generated_residue_t": 6.1372840870562015,
+    "recoverable_residue_t": null,
+    "available_for_sale_t": null
+  },
+  "status": "gross_estimate_only"
+}
+```
+
+`area_ha` is hectares; output `*_t` values are tonnes. Do not write the generated estimate into farmer-confirmed listing inventory.
+
+#### `POST /predict/risk`
+
+```json
+{"latitude": 30.9, "longitude": 75.85, "prediction_date": "2026-12-18"}
+```
+
+Response excerpt from the saved model with mocked weather (not a live forecast; full object in §2):
+
+```json
+{
+  "status": "success",
+  "prediction_date": "2026-12-18",
+  "weather_parameters": {
+    "temperature_max_c": 27.5,
+    "temperature_min_c": 15.0,
+    "rainfall_mm": 0.0,
+    "wind_speed_max_kmh": 8.0,
+    "humidity_mean_pct": 38.0
+  },
+  "fire_risk_probability": 0.48764695282561676,
+  "fire_risk_percentage": 48.76,
+  "fire_detected_prediction": 1,
+  "risk_level": "Elevated"
+}
+```
+
+The probability is the saved model's positive-class probability in `[0, 1]`; the class uses its saved threshold. It is a regional satellite-fire advisory, not confirmation of individual-farm ignition or residue burning. Invalid coordinates/date raise `ValueError`; unsupported weather dates raise `UnsupportedPredictionDateError`; missing/malformed weather or upstream failures raise the documented `WeatherServiceError`; missing or incompatible artifacts raise `ModelArtifactError` / `ModelCompatibilityError`. Never fall back to stale or fabricated predictions.
+
+#### `POST /quality/analyze`
+
+Example request: multipart form upload with one JPEG/PNG file part (the route's part name is not yet agreed):
+
+```text
+POST /quality/analyze
+Content-Type: multipart/form-data
+file part name: <backend-defined-field>
+filename: sample.png
+part Content-Type: image/png
+body: <binary image bytes>
+```
+
+Enforce the 10 MiB limit before buffering; service validates JPEG/PNG signature, decoded 8-bit image, each dimension at least 64 px, no more than 20,000,000 pixels, and opaque PNG alpha only. Processing scales the longest side to at most 1,024 px and rejects a resulting short side below 64 px.
+
+Response excerpt from the synthetic generated PNG in §3:
+
+```json
+{
+  "status": "visual_metrics_only",
+  "image": {
+    "format": "png",
+    "width_px": 128,
+    "height_px": 128,
+    "processed_width_px": 128,
+    "processed_height_px": 128,
+    "resized": false
+  },
+  "focus_analysis": {"laplacian_variance": 0.594, "possibly_blurry": true},
+  "image_suitability": {"status": "review_recommended"}
+}
+```
+
+The result reports pixel measurements/suitability, not verified crop identity, moisture, contamination, or a commercial quality grade. `InvalidImageError` (a `ValueError`) identifies invalid/unsupported uploads; `ImageAnalysisError` identifies missing image dependencies or processing failure. S3 upload and access are separate.
+
+#### `GET /matches/farmer/{listing_id}`
+
+```text
+GET /matches/farmer/demo-listing-1
+```
+
+Response item excerpt (synthetic records; full service item schema and example in §4):
+
+```json
+{
+  "items": [{
+    "listing_id": "demo-listing-1",
+    "buyer_id": "demo-buyer-A",
+    "factory_name": "Synthetic Mill A",
+    "distance_km": 1.465,
+    "matched_quantity_t": 5.0,
+    "offered_price_per_tonne_inr": 1200.0,
+    "estimated_gross_earnings_inr": 6000.0,
+    "overall_match_score": 85.0
+  }]
+}
+```
+
+The listing and every buyer requirement must provide valid coordinates for distance scoring. `match_buyers()` requires buyer `buyer_id`, `factory_name`, `accepted_crop_types`, `required_quantity_t`, `latitude`, `longitude`, `offered_price_per_tonne`, `collection_date`, and `is_active`. It validates all records, filters inactive/crop/date-ineligible requirements, ranks by relative distance/quantity/offer-price scores, and does not deduplicate buyer records. Pass distinct purchasing requirements as distinct records with distinct identifiers; duplicate rows may produce duplicate recommendations.
+
+`match_buyers()` only exposes `buyer_id` for a buyer record; it has no separate requirement-ID or owner-ID field. The adapter's outward naming/mapping of these IDs for the farmer endpoint remains to be confirmed. Do not use a shared owner profile ID as a substitute if doing so would collapse the identities of that owner's multiple requirements.
+
+#### `GET /matches/owner/{requirement_id}`
+
+```text
+GET /matches/owner/req-demo-01
+```
+
+Response item excerpt (synthetic adapter example; matching fields otherwise remain those of `match_farmers()` in §4):
+
+```json
+{
+  "items": [{
+    "buyer_id": "req-demo-01",
+    "buyer_requirement_id": "req-demo-01",
+    "owner_id": "owner-demo-01",
+    "listing_id": "synthetic-listing-01",
+    "farmer_id": "synthetic-farmer-01",
+    "distance_km": 1.465,
+    "matched_quantity_t": 8.0,
+    "demand_fulfillment_percentage": 80.0,
+    "asking_price_per_tonne_inr": 2500.0,
+    "estimated_purchase_value_inr": 20000.0,
+    "overall_match_score": 64.0
+  }]
+}
+```
+
+Here `buyer_id` is the service's unchanged field populated with the requirement UUID. `buyer_requirement_id` repeats that UUID as the agreed external API field; `owner_id` is the separate owning profile UUID supplied by the backend adapter. These two API fields are not returned by the ML service. Service matching still requires valid coordinates on both the requirement and each listing; both are needed for distance scoring. These results recommend listings only and do not reserve inventory or create orders.
+
+#### `POST /pricing/recommendation`
+
+```json
+{"listing_id": "target", "calculation_date": "2030-01-01"}
+```
+
+The endpoint accepts only the listing ID and optional calculation date; the adapter retrieves the listing, buyer records, and local supplies before calling the service. Example response excerpt from the synthetic test market in §5:
+
+```json
+{
+  "status": "available",
+  "crop_type": "Rice",
+  "calculation_date": "2030-01-01",
+  "reference_price_per_tonne_inr": 2550.0,
+  "total_demand_t": 14.0,
+  "total_supply_t": 15.0,
+  "demand_supply_ratio": 0.9333,
+  "market_condition": "Balanced",
+  "recommended_price_per_tonne_inr": 2422.5,
+  "unavailable_reason": null,
+  "currency": "INR"
+}
+```
+
+This is not a market quote or transaction price. Current implemented deduplication: if `buyer_requirement_id` is supplied, it must appear on every buyer record and identical requirement IDs count once; conflicting duplicates fail. If no record includes it, records deduplicate by `buyer_id`; mixed presence is rejected. Therefore multiple requirements for one owner must carry distinct requirement IDs to remain distinct. The internal `buyer_id` must still be present on every input; how the pricing adapter maps that field versus `buyer_requirement_id` and the owner profile ID remains unresolved. The matching/pricing identifier rule must not be inferred beyond these source behaviors and the explicit owner-route mapping above.
+
+The reference price is the median of eligible supplied offers, adjusted by eligible demand/supply, configured age/storage depreciation and clearance urgency as detailed in §5. No eligible offers, inactive/expired target, or no remaining supply makes the recommendation unavailable rather than fabricated. Keep it separate from the farmer's editable asking price and any agreed transaction price.
+
+#### `GET /impact`
+
+```text
+GET /impact
+```
+
+The backend supplies only completed, delivery-confirmed transaction records. Response excerpt for one synthetic delivery with no price, expenses, commission/payment records, or emission evidence (the full service schemas are in §6):
+
+```json
+{
+  "completed_transaction_count": 1,
+  "actual_residue_delivered_t": 2.0,
+  "actual_residue_diverted_t": null,
+  "estimated_avoided_emissions_kg_co2e": null,
+  "emissions_unavailable_reasons": ["No emission factor was supplied for Rice."],
+  "economic_impact": {
+    "actual_gross_earnings_inr": null,
+    "actual_net_earnings_inr": null
+  },
+  "commission_impact": {
+    "total_farmer_commission_inr": null,
+    "total_buyer_commission_inr": null,
+    "total_platform_commission_inr": null,
+    "actual_collected_platform_commission_revenue_inr": null
+  }
+}
+```
+
+Gross earnings require an actual/agreed transaction price for every counted delivery; net earnings additionally require recorded expenses. Commission totals use persisted historical rates and recorded amounts; actual collected commission requires verified payment records for every counted transaction, with duplicate payment IDs handled/rejected as documented in §6. The current backend has not implemented settlement or payment persistence. Delivery confirmation alone does not establish that residue burning was prevented.
+
+### Errors, blocking work, and integration boundaries
+
+The ML services return their documented dictionaries/lists or raise typed Python exceptions; they do not define HTTP error envelopes. The endpoint error body and HTTP status mapping have not been agreed, so this handoff does not prescribe them. Preserve explicit failures: invalid inputs, missing runtime assets, incompatible models, unsupported weather dates, missing/malformed weather, invalid images, and upstream timeouts must not become success-shaped fallbacks. See each service section for exact exception types and conditions.
+
+`POST /quality/analyze` requires FastAPI's multipart parsing dependency `python-multipart` in addition to the ML pins. Backend owns multipart field naming, pre-read upload-size enforcement, route validation, and response/error adaptation. The service itself rejects uploads above 10 MiB, but backend must enforce the limit before loading oversized content into memory.
+
+Use a synchronous route or offload risk prediction to a worker thread: it makes a blocking Open-Meteo request with a 15-second timeout and no retry. Do not call it directly from an `async def` event loop. The service lazily loads the model and never trains at startup or per request. No API credentials/environment variables are required by the ML services; Open-Meteo requires outbound network access. No S3 bucket, AWS credential or storage configuration is established.
+
+Only completed transactions with `delivery_confirmed=True` count toward impact. Continue to distinguish estimated residue, farmer-confirmed saleable quantity, match recommendation quantity, agreed transaction price, final delivered quantity and verified payment. Matching does not reserve stock, create orders or confirm transactions. Pricing is a suggestion only.
+
+The following settlement agreement supersedes the older MVP-exclusion wording in `ML_TEAM_ACTIONS.md`: farmer commission is 2.5% and factory-owner commission is 2.5%. At agreement, estimates may use the agreed transaction quantity and price; final settlement is **actual delivered tonnes × final agreed INR/tonne price**, with each side's commission calculated from that final transaction value. Backend must persist final agreed price, actual delivered quantity, applicable rates, both calculated commission amounts, and separate payment records. Commission is counted as collected only from verified payment records. Reconcile when delivered quantity differs from the original agreement. These settlement/payment persistence responsibilities remain pending backend implementation; the ML commission function and impact safeguards are already implemented and must be preserved.
+
+Use `def` routes or a worker thread for synchronous image/dataframe work as appropriate. Database transactions must enforce inventory/demand locking and idempotency; recommendations do not mutate records. Never expose stack traces, filesystem paths, credentials or provider internals in API errors.
 
 ## 12. Consolidated database requirements (proposed PostgreSQL columns)
 
@@ -1027,7 +1235,7 @@ These are database field-mapping recommendations, **not verified Member 2 schema
 
 | Proposed PostgreSQL column | Type | Unit | Required? | Service mapping / status |
 |---|---|---|---|---|
-| `buyer_requirement_id` | UUID primary key | — | DB-required | Recommended source for matcher/pricing `buyer_id` (stringify UUID); also provide this value as `buyer_requirement_id` to dynamic pricing for requirement-level deduplication. |
+| `buyer_requirement_id` | UUID primary key | — | DB-required | Purchasing-requirement identity, distinct from `owner_id`. For confirmed `GET /matches/owner/{requirement_id}`, pass its string form through the existing `match_farmers()` `buyer_id` input. For dynamic pricing, provide it as `buyer_requirement_id` on every buyer record when requirement-level deduplication is needed. The `match_buyers()` adapter mapping remains unresolved; do not silently substitute the owner profile UUID. |
 | `owner_id` | UUID foreign key | — | DB-required | Links requirement to owner/factory profile. |
 | `accepted_crop_types` | JSONB array or normalized child table | — | Service-required | Convert to Python `list[str]` of supported crop names. |
 | `remaining_quantity_t` (or derived value) | numeric/double precision | tonnes | Service-required | Map current uncommitted buyer demand to service `required_quantity_t`; backend computes from requirement minus committed/reserved order quantities under transaction rules. |
@@ -1038,7 +1246,7 @@ These are database field-mapping recommendations, **not verified Member 2 schema
 | `is_active` | boolean | — | Service-required | Actual boolean required. |
 | `created_at`, `updated_at` | timestamptz | — | Provisional | Audit. |
 
-`match_buyers()` additionally requires `factory_name` in each buyer record; join it from the owner profile. `match_farmers()` does not require `factory_name`. For dynamic pricing, include `buyer_requirement_id` on every buyer record or omit it on every record; it supports deduplication of distinct requirements. If omitted, the pricing service treats one record per `buyer_id`.
+`match_buyers()` additionally requires `factory_name` in each buyer record; join it from the owner profile. `match_farmers()` does not require `factory_name`. A purchasing requirement is its own record, separate from the owner profile. The confirmed owner-match adapter passes the requirement UUID through `buyer_id`, while exposing `buyer_requirement_id` and `owner_id` separately at the API boundary. `match_buyers()` has no deduplication and no separate requirement-ID field; its API adapter identity mapping remains unresolved. For dynamic pricing, include `buyer_requirement_id` on every buyer record or omit it on every record; it supports deduplication of distinct requirements. If omitted, the pricing service deduplicates by `buyer_id`, which can collapse multiple requirements if that field represents only the shared owner.
 
 ### Orders and completed transactions
 
@@ -1103,7 +1311,7 @@ Use retention/consent policy for coordinates, images and prediction history. Ser
 
 ### Service readiness
 
-All six core service modules are **implemented and smoke-tested**:
+All six core service modules are **implemented** and their permanent automated tests pass:
 
 1. `residue_estimator.py` — actual bundled yield/coefficient CSV lookup and gross residue estimate.
 2. `risk_predictor.py` — saved Random Forest load, weather-schema parsing and inference; final weather was mocked.
@@ -1112,7 +1320,21 @@ All six core service modules are **implemented and smoke-tested**:
 5. `earnings_calculator.py` — earnings, configured dynamic pricing and shared commission.
 6. `impact_calculator.py` — delivered transaction, environmental evidence coverage, economic impact, commission and payment aggregation.
 
-### Latest local smoke-test results
+### Automated test and runtime verification (19 December 2026)
+
+From the repository root, the permanent suite was run with:
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -t . -v
+```
+
+An independent post-rebase execution of this command, after rebasing the ML test commit on top of Member 3's agent commit, reported **75 tests passed in 22.408 seconds** (`Ran 75 tests in 22.408s`, `OK`). A subsequent Copilot verification rerun of the same suite reported **75 tests passed, 0 failures, 0 errors, 0 skipped in 10.051 seconds**. These are separate runs; the independent post-rebase result is retained. The `-t .` argument sets the repository root as the top-level package directory so `tests.ml` is discovered/imported correctly. The tests cover valid/invalid inputs; unsupported crops and locations; missing residue CSVs; gross residue versus confirmed sale quantity; saved model/metadata and fresh-process model loading from a different working directory without training; mocked weather and date/upstream/model failures; valid/corrupted images, upload/pixel/dimension limits and visual heuristics; both matching directions, validation, deterministic ranking and duplicate IDs; earnings and dynamic-price adjustments/unavailable cases; commission calculation, rounding and reconciliation; delivery-confirmed transaction filtering; duplicate transaction/payment handling; verified payment evidence; prevention of commission double deduction; emissions-evidence requirements; and strict JSON serialization.
+
+OpenCV emits warning/error log lines while the intentionally corrupted PNG test runs; that test passes by asserting the invalid image is rejected. Test fixtures are synthetic and are not marketplace, payment, forecast or environmental evidence.
+
+The test module counts are residue 10, risk 15, image analysis 8, matcher 12, earnings/pricing/commission 14, and impact 16. The project virtual environment is Python 3.13.9; `python -m pip check` returned `No broken requirements found`. The recorded combined backend/ML dependency dry run resolved the backend packages listed in §10 while retaining all five exact ML pins, but did not install packages. This is resolver evidence only, not a combined runtime or Linux container test.
+
+### Additional local smoke examples
 
 - Residue test used Rice/Punjab/Ludhiana from the bundled CSVs, returned a positive gross estimate and serialized; without recovery inputs it correctly left estimated `available_for_sale_t` null. Marketplace availability remains a separate farmer-confirmed value.
 - Risk test loaded and ran the saved model against the declared input-feature path using local synthetic mocked weather. It serialized successfully; **this mock is not an observed forecast** and no live weather request was made.
@@ -1122,29 +1344,40 @@ All six core service modules are **implemented and smoke-tested**:
 - End-to-end synthetic flow continued from matching to an explicitly negotiated test price, commission and a completed delivery. For 7.5 t at test price INR 2,450/t, gross was INR 18,375; each 2.5% side commission rounded to INR 459.38, platform commission to INR 918.76; after INR 85 test expenses and one farmer-side commission deduction, farmer net was INR 17,830.62. Two synthetic verified/collected payment records produced a test-only collected total of INR 918.76; this is not evidence of a real payment.
 - Impact tests passed for delivered-versus-listed quantity, pending/empty inputs, exact/conflicting duplicate transactions, duplicate payment IDs, missing commission/payment records, monetary reconciliation and both commission-in-expenses cases. Without sourced emissions factors and counterfactual evidence, emissions and actual diversion correctly remained null.
 - Service outputs used in these checks passed `json.dumps(..., allow_nan=False)`. The 10 t × INR 2,500 commission example also reconciled to INR 25,000 gross, INR 625 per side, INR 24,375 farmer proceeds, INR 25,625 buyer payable and INR 1,250 total commission.
-- Two initial test-fixture assertions were corrected: one mocked weather unit string did not match the service's exact unit contract; another expected farmer net used incorrect arithmetic. The corrected checks passed; these were test-fixture errors, not source defects.
+- Two earlier test-fixture assertions were corrected: one mocked weather unit string did not match the service's exact unit contract; another expected farmer net used incorrect arithmetic. The corrected permanent suite passes; these were test-fixture errors, not source defects.
 - Runtime dependencies matched `requirements-ml.txt` and model metadata. Pylance found no errors; it reported low-severity unused-symbol warnings in `quality_analyzer.py`, `risk_predictor.py` and `ml/train.py`.
 
 ### Explicit limitations and pending work
 
-- **S3 and AWS deployment remain pending.**
-- **FastAPI and database integration have not yet been verified.** Route names in §11 are recommendations, not implemented endpoints; database fields in §12 are suggested mappings, not confirmation of Member 2's schema.
+- **S3 interface and backend integration remain pending.** AWS infrastructure/deployment ownership is assigned to the ML/AWS team; coordinate the precise S3 service interface, storage/access policy, and upload/access integration with Member 2.
+- **FastAPI and database integration have not yet been verified.** §11 records the planned paths and latest adapter agreements, but route handlers remain unimplemented; database fields in §12 are suggested mappings, not confirmation of Member 2's schema.
 - **Live weather availability was not tested during final verification.** The risk prediction makes blocking Open-Meteo I/O and can raise typed service errors.
 - **CNN is outside the current scope.** Image analysis is visual OpenCV metrics only, not crop/residue identification or quality grading.
 - **Real avoided emissions require verified scientific evidence** for crop factors and the counterfactual fraction of delivered residue that would otherwise have been burned. The service will otherwise return null emissions.
 - **Actual collected commission requires verified payment records** for every counted transaction; computed commission is not evidence of collection.
+- **Commission settlement and payment persistence remain backend work.** Confirmed rates are 2.5% farmer-side and 2.5% factory-owner-side; backend must calculate from final agreed transaction value using actual delivered tonnes, persist rates/amounts and reconcile verified payment records.
 - Model target is regional satellite-detected active fire, not verified stubble burning or individual-farm fire probability. Generalization to unseen locations is weaker than overall chronological performance; ERA5 training weather differs from live forecasts.
 - Dynamic storage ageing, demand adjustments and urgency discounts are configurable prototype heuristics, not scientific quality or shelf-life estimates.
-- API error envelopes, authorization, retention policy, transaction isolation/idempotency and schema constraints remain application responsibilities.
+- The `match_buyers()` outward mapping of `buyer_id` to purchasing-requirement versus owner identifiers remains an integration question; the confirmed owner-side adapter mapping is documented in §11. Dynamic-pricing input still requires `buyer_id` and applies source-defined deduplication documented in §§5 and 11.
+- The multipart field name, API error envelopes/status mapping, authorization, retention policy, transaction isolation/idempotency and schema constraints remain backend decisions. `python-multipart` must be added to backend dependencies.
+- No complete frontend/backend/ML/agent integration, live Open-Meteo availability, Linux Docker compatibility, AWS deployment, or end-to-end application test is claimed.
+
+### Ownership and remaining integration responsibilities
+
+- **Git/integration state:** the working branch is `feature/ai-ml-aws` at `eefdee2`; the agreed shared integration branch is `feature-backend`. Verified branch history: `eefdee2` — Testing files; `5d041a9` — Implement Strands AI agent tools, prompts, and Bedrock coordinator; `741fc4d` — Complete AI ML services, dynamic pricing, bidirectional matching, shared commission and impact calculation. Member 3's agent commit (`5d041a9`) remains preserved. The worktree was clean before this documentation-only change. No branch switch, merge, commit or push was performed.
+- **ML team / ML-AWS team:** maintain the six existing service modules, runtime ML assets, permanent tests and this service-contract handoff; preserve current service signatures and commission/impact safeguards. AWS infrastructure and deployment are assigned to the ML/AWS team.
+- **Member 2 (backend):** implement the planned FastAPI routes and request/response adapters; resolve the farmer-side matching ID mapping; query/scoping DB records; execute blocking risk work off the async event loop; enforce upload limits and add `python-multipart`; implement settlement, commission and payment persistence; coordinate the exact S3 interface, storage/access policy and backend upload/access integration with the ML/AWS team; finalize the combined dependency lock and test the combined/Linux runtime.
+- **Member 3:** own agent implementation, tools/prompts/coordinator, agent dependencies and agent integration. This handoff does not inspect or define an agent contract; coordinate directly before wiring `/agent/recommend`.
+- **Shared remaining work:** complete the S3 interface, storage/access policy and backend upload/access integration; deliver AWS infrastructure/deployment through the ML/AWS team; complete combined frontend/backend/ML/agent integration, Linux Docker validation, deployment readiness and full end-to-end tests. No secrets are included or requested here.
 
 ## 14. Prioritized Member 2 integration checklist
 
 1. **Adopt the runtime pins:** use Python 3.13.9 for the verified model environment and include the five exact entries in [`requirements-ml.txt`](requirements-ml.txt) in the combined backend dependency resolution. Preserve scikit-learn 1.10.0 unless the model is deliberately revalidated/retrained.
 2. **Confirm actual DB schema mappings:** map crop/state/district/area, farmer-confirmed remaining supply, harvest date, storage label, deadlines, coordinates, buyer requirement identity, remaining demand, offers/asks and active/expiry state as specified in §12. Convert `Decimal`/UUID/date values to accepted Python types.
-3. **Implement and test the recommended routes:** wire the six service contracts in §§1–6, return their JSON-safe response dictionaries, and preserve explicit unavailable values/reasons. These endpoints are not present yet.
-4. **Protect inventory and financial correctness:** on order creation atomically recheck and reserve supply/demand. Persist final agreed price, transaction-specific commission rates/amounts, delivery confirmation, actual delivered quantity, actual expense composition and the commission-in-expenses flag.
-5. **Track payments separately:** persist unique payment IDs, side, amount, status and verification evidence. Do not expose calculated commission as collected revenue.
+3. **Implement and test the planned routes in §11:** return `{"items": [...]}` for both matching endpoints and preserve the agreed owner-side requirement/profile identifiers. Keep unresolved farmer-side and pricing adapter identifier mappings explicit until agreed. These endpoints are not present yet.
+4. **Protect inventory and financial correctness:** on order creation atomically recheck and reserve supply/demand. Calculate settlement from actual delivered tonnes × final agreed price; persist final agreed price, the 2.5%/2.5% transaction-specific commission rates and calculated amounts, delivery confirmation, actual delivered quantity, actual expense composition and the commission-in-expenses flag. Reconcile when delivered quantity differs from the original agreement.
+5. **Track payments separately:** persist unique payment IDs, side, amount, status and verification evidence. Only count verified collected payments; do not expose calculated commission as collected revenue.
 6. **Keep environmental claims gated:** do not report avoided emissions until scientific factor provenance, compatible mass basis, geography/conditions and evidenced counterfactual burning data are approved and supplied.
-7. **Finish operational integrations:** decide S3 privacy/retention/access and AWS ownership, deployment pins/configuration, API auth, error envelope, data retention and monitoring; then run live integration tests. Do not put credentials in source or this document.
+7. **Finish operational integrations:** add `python-multipart`; coordinate S3 privacy/retention/access and backend upload/access with Member 2 and the ML/AWS team; deliver AWS infrastructure/deployment through the ML/AWS team; finalize the combined dependency lock; verify the combined Linux runtime; decide API auth/error envelope/data retention/monitoring; then run end-to-end tests. Coordinate `/agent/recommend` and agent dependencies with Member 3. Do not put credentials in source or this document.
 
 **Backend integration status:** Service-level contracts and synthetic cross-service calculations are ready for wiring. Final FastAPI/database integration and deployment are not yet verified.
