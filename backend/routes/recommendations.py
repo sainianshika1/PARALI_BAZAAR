@@ -1,5 +1,6 @@
+import logging
 from decimal import Decimal
-from typing import Any
+from typing import Any, NoReturn
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -26,6 +27,7 @@ from backend.services.inventory import (
 
 
 router = APIRouter(tags=["recommendations"])
+logger = logging.getLogger(__name__)
 
 
 def _committed_orders(
@@ -63,13 +65,10 @@ def _pricing_storage_condition(value: str) -> str:
     }
     mapped = storage_conditions.get(normalized)
     if mapped is None:
+        logger.error("Unsupported stored listing storage condition: %r", value)
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=(
-                "Price recommendation cannot interpret this storage condition. "
-                "Use Covered, Indoors, Partially covered, In the field, "
-                "or Uncovered pile."
-            ),
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Price recommendation is unavailable due to invalid listing data.",
         )
     return mapped
 
@@ -83,6 +82,17 @@ def _owner_map(
         return {}
     owners = db.scalars(select(Owner).where(Owner.id.in_(owner_ids))).all()
     return {owner.id: owner for owner in owners}
+
+
+def _service_data_error(
+    message: str,
+    error: TypeError | ValueError,
+) -> NoReturn:
+    logger.exception("Recommendation service received invalid stored data.")
+    raise HTTPException(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        detail=message,
+    ) from error
 
 
 @router.get("/matches/farmer/{farmer_id}")
@@ -168,18 +178,24 @@ def get_farmer_matches(
         )
         if remaining_supply <= 0:
             continue
-        recommendations = match_buyers(
-            {
-                "listing_id": str(listing.id),
-                "crop_type": listing.crop_type,
-                "available_quantity_t": float(remaining_supply),
-                "latitude": float(listing.latitude),
-                "longitude": float(listing.longitude),
-                "clearance_deadline": listing.field_clearing_deadline,
-            },
-            buyer_records,
-            top_k=top_k,
-        )
+        try:
+            recommendations = match_buyers(
+                {
+                    "listing_id": str(listing.id),
+                    "crop_type": listing.crop_type,
+                    "available_quantity_t": float(remaining_supply),
+                    "latitude": float(listing.latitude),
+                    "longitude": float(listing.longitude),
+                    "clearance_deadline": listing.field_clearing_deadline,
+                },
+                buyer_records,
+                top_k=top_k,
+            )
+        except (TypeError, ValueError) as error:
+            _service_data_error(
+                "Matching is temporarily unavailable due to invalid marketplace data.",
+                error,
+            )
         for recommendation in recommendations:
             requirement, owner = requirement_by_id[recommendation["buyer_id"]]
             items.append(
@@ -288,22 +304,28 @@ def get_owner_matches(
         )
         if remaining_demand <= 0:
             continue
-        recommendations = match_farmers(
-            {
-                "buyer_id": str(requirement.id),
-                "accepted_crop_types": [requirement.crop_type],
-                "required_quantity_t": float(remaining_demand),
-                "latitude": float(requirement.latitude),
-                "longitude": float(requirement.longitude),
-                "offered_price_per_tonne": float(
-                    requirement.price_per_tonne_inr
-                ),
-                "collection_date": requirement.deadline,
-                "is_active": True,
-            },
-            listing_records,
-            top_k=top_k,
-        )
+        try:
+            recommendations = match_farmers(
+                {
+                    "buyer_id": str(requirement.id),
+                    "accepted_crop_types": [requirement.crop_type],
+                    "required_quantity_t": float(remaining_demand),
+                    "latitude": float(requirement.latitude),
+                    "longitude": float(requirement.longitude),
+                    "offered_price_per_tonne": float(
+                        requirement.price_per_tonne_inr
+                    ),
+                    "collection_date": requirement.deadline,
+                    "is_active": True,
+                },
+                listing_records,
+                top_k=top_k,
+            )
+        except (TypeError, ValueError) as error:
+            _service_data_error(
+                "Matching is temporarily unavailable due to invalid marketplace data.",
+                error,
+            )
         for recommendation in recommendations:
             listing = listing_by_id[recommendation["listing_id"]]
             farmer = farmers.get(listing.farmer_id)
@@ -442,12 +464,18 @@ def get_price_recommendation(
         }
         for row in market_listings
     ]
-    return recommend_dynamic_price(
-        farmer_listing,
-        buyers,
-        supply,
-        calculation_date=payload.calculation_date,
-    )
+    try:
+        return recommend_dynamic_price(
+            farmer_listing,
+            buyers,
+            supply,
+            calculation_date=payload.calculation_date,
+        )
+    except (TypeError, ValueError) as error:
+        _service_data_error(
+            "Price recommendation is temporarily unavailable due to invalid marketplace data.",
+            error,
+        )
 
 
 @router.get("/impact")
@@ -500,4 +528,10 @@ def get_impact_summary(db: Session = Depends(get_db)) -> dict:
                 }
             )
         transactions.append(transaction)
-    return calculate_impact(transactions)
+    try:
+        return calculate_impact(transactions)
+    except (TypeError, ValueError) as error:
+        _service_data_error(
+            "Impact summary is temporarily unavailable due to invalid transaction data.",
+            error,
+        )

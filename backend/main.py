@@ -11,6 +11,7 @@ from backend.routes.health import router as health_router
 from backend.routes.locations import router as locations_router
 from backend.routes.owner import router as owner_router
 from backend.routes.orders import router as orders_router
+from backend.routes.predictions import router as predictions_router
 from backend.routes.recommendations import router as recommendations_router
 
 
@@ -41,4 +42,5 @@ app.include_router(farmer_router)
 app.include_router(owner_router)
 app.include_router(locations_router)
 app.include_router(orders_router)
+app.include_router(predictions_router)
 app.include_router(recommendations_router)

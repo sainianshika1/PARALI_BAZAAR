@@ -14,9 +14,10 @@ The backend currently provides:
 - Order offers and state transitions with quantity reservation on farmer acceptance.
 - Location selectors, farmer/owner matching, price recommendations, and completed-delivery impact summaries.
 - Order settlement snapshots with the agreed 2.5% farmer and 2.5% owner commission calculation.
+- Residue estimation, fire-risk prediction, and visual image-analysis APIs.
 - Fixed-code demo OTP endpoints (not secure authentication).
 
-See [the backend API contract](docs/BACKEND_API_CONTRACT.md) for endpoint details and pending integrations. Residue estimation, fire risk, image analysis, secure authentication, S3 image storage, payment verification, and agents are not connected yet. Calculated commissions are not evidence of collected payment.
+See [the backend API contract](docs/BACKEND_API_CONTRACT.md) for endpoint details and pending integrations. The APIs do not yet have secure authentication; S3 image storage, payment verification, and agents are not connected. Calculated commissions are not evidence of collected payment.
 
 ### Run with Docker
 
@@ -37,11 +38,13 @@ The credentials in `.env.example` are for local development only. Replace them b
 Start PostgreSQL separately, copy `.env.example` to `.env`, then run:
 
 ```powershell
-py -m venv .venv
+py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 py -m pip install -r requirements-dev.txt
 py -m uvicorn backend.main:app --reload
 ```
+
+Python 3.13.9 is the verified target for the bundled fire-risk model; its scikit-learn dependency is pinned to the model's recorded version.
 
 ### Run tests
 

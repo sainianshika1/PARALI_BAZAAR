@@ -6,7 +6,7 @@ from sqlalchemy import inspect
 
 from backend.database import Base, engine
 from backend.main import app
-from backend.routes import locations
+from backend.routes import locations, recommendations
 
 
 def request(method: str, path: str, body: dict | None = None) -> httpx.Response:
@@ -498,6 +498,66 @@ def test_matches_respect_reserved_quantities_and_return_requirement_ids() -> Non
     assert owner_item["residue_id"] == listing["id"]
 
 
+def test_matching_maps_service_data_errors_to_generic_server_error(
+    monkeypatch,
+) -> None:
+    farmer = make_farmer()
+    owner = make_owner()
+    make_listing(farmer["id"])
+    make_requirement(owner["id"])
+
+    def broken_match(*args, **kwargs):
+        raise ValueError("private malformed stored record")
+
+    monkeypatch.setattr(recommendations, "match_buyers", broken_match)
+
+    response = request("GET", f"/matches/farmer/{farmer['id']}")
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "detail": (
+            "Matching is temporarily unavailable due to invalid marketplace data."
+        )
+    }
+
+
+def test_matching_returns_empty_items_when_no_matches_exist() -> None:
+    farmer = make_farmer()
+    owner = make_owner()
+    make_listing(farmer["id"])
+
+    farmer_matches = request("GET", f"/matches/farmer/{farmer['id']}")
+    owner_matches = request("GET", f"/matches/owner/{owner['id']}")
+
+    assert farmer_matches.status_code == 200
+    assert farmer_matches.json() == {"items": []}
+    assert owner_matches.status_code == 200
+    assert owner_matches.json() == {"items": []}
+
+
+def test_matching_top_k_is_applied_per_listing_and_requirement() -> None:
+    farmer = make_farmer()
+    owner = make_owner()
+    make_listing(farmer["id"])
+    make_listing(farmer["id"])
+    make_requirement(owner["id"])
+    make_requirement(owner["id"])
+
+    farmer_matches = request(
+        "GET",
+        f"/matches/farmer/{farmer['id']}?top_k=1",
+    )
+    owner_matches = request(
+        "GET",
+        f"/matches/owner/{owner['id']}?top_k=1",
+    )
+
+    assert farmer_matches.status_code == 200
+    assert len(farmer_matches.json()["items"]) == 2
+    assert owner_matches.status_code == 200
+    assert len(owner_matches.json()["items"]) == 2
+
+
 def test_price_recommendation_returns_optional_suggestion_without_changing_ask() -> None:
     farmer = make_farmer()
     owner = make_owner()
@@ -519,7 +579,7 @@ def test_price_recommendation_returns_optional_suggestion_without_changing_ask()
     assert saved_listing["asking_price_per_tonne_inr"] == 1800
 
 
-def test_price_recommendation_rejects_unknown_storage_label() -> None:
+def test_price_recommendation_reports_unknown_stored_storage_as_server_error() -> None:
     farmer = make_farmer()
     update = request(
         "POST",
@@ -544,10 +604,10 @@ def test_price_recommendation_rejects_unknown_storage_label() -> None:
         {"listing_id": update.json()["id"]},
     )
 
-    assert response.status_code == 422
-    assert response.json()["detail"].startswith(
-        "Price recommendation cannot interpret"
-    )
+    assert response.status_code == 500
+    assert response.json() == {
+        "detail": "Price recommendation is unavailable due to invalid listing data."
+    }
 
 
 def test_impact_counts_completed_delivered_quantity_and_calculated_commissions() -> None:

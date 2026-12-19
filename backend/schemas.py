@@ -249,3 +249,28 @@ class OrderList(APIModel):
 class PriceRecommendationRequest(APIModel):
     listing_id: UUID
     calculation_date: date | None = None
+
+
+class ResidueEstimateRequest(APIModel):
+    crop_type: CropType
+    state: str = Field(min_length=1, max_length=100)
+    district: str = Field(min_length=1, max_length=100)
+    area_ha: float = Field(gt=0, allow_inf_nan=False)
+    recoverable_fraction: float | None = Field(
+        default=None,
+        ge=0,
+        le=1,
+        allow_inf_nan=False,
+    )
+    recovery_source: str | None = Field(default=None, min_length=1, max_length=500)
+    reserved_or_committed_t: float | None = Field(
+        default=None,
+        ge=0,
+        allow_inf_nan=False,
+    )
+
+
+class FireRiskRequest(APIModel):
+    latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    prediction_date: date | None = None

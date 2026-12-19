@@ -2,6 +2,8 @@
 
 This document describes the current MVP backend endpoints. It is not a production security or deployment contract.
 
+**Authorization warning:** The current API has no authenticated session or user authorization. These routes, including prediction and image analysis, are unauthenticated; `actor_role` and `actor_id` are demo checks only. Do not deploy with real user data until authentication and authorization are integrated.
+
 ## Rules used by the API
 
 - Crop values are `Rice`, `Wheat`, `Maize`, or `Barley`. The UI may display “Paddy” but must send `Rice`.
@@ -41,6 +43,39 @@ Request:
 ```
 
 Returns the profile on success. A wrong code returns `401`. Demo OTP is disabled when `APP_ENVIRONMENT=production`. This endpoint does **not** issue a session or access token, so it does not secure the other APIs; the fixed code is for local/demo use only.
+
+## Predictions and image analysis
+
+These endpoints return `{"detail": ...}` for handled errors. They return results only and do not persist prediction or visual-analysis snapshots.
+
+### `POST /predict/residue`
+
+Request:
+
+```json
+{
+  "crop_type": "Rice",
+  "state": "Punjab",
+  "district": "Ludhiana",
+  "area_ha": 1.5
+}
+```
+
+`recoverable_fraction`, `recovery_source`, and `reserved_or_committed_t` are optional. The result is the estimator's full nested response; estimated gross residue does not replace farmer-confirmed `available_quantity_t`. Invalid inputs or unavailable location/yield data return `422`. Missing estimator dependencies or dataset files return `503`.
+
+### `POST /predict/risk`
+
+Request:
+
+```json
+{"latitude": 30.9, "longitude": 75.85, "prediction_date": "2026-12-19"}
+```
+
+The date is optional and defaults according to the ML service's Asia/Kolkata rule. The endpoint returns the unmodified model response and runs the synchronous weather/model work in FastAPI's worker pool. Invalid inputs and unavailable forecast dates return `422`; weather timeouts return `504`; other weather-provider failures return `502`; missing or incompatible model artifacts return `503`. No stale or fabricated result is returned.
+
+### `POST /quality/analyze`
+
+Send a JPEG/PNG multipart upload using the field name `file`. Uploads are limited to 10 MiB. The response is the full visual-metrics result; it is not a crop identity or residue grade. Invalid images return `422`; unavailable OpenCV/image processing returns `503`; files over the limit return `413`. The image is analyzed in memory and is not stored in S3 or attached to the listing.
 
 ## Listings and buyer requirements
 
@@ -105,7 +140,11 @@ Completing an order calculates a settlement from actual delivered tonnes multipl
 
 ### `GET /matches/farmer/{farmer_id}` and `GET /matches/owner/{owner_id}`
 
-Return `{"items": [...]}` of ranked matches. An optional `top_k` query parameter can be from 1 to 20 (default 5). Matching requires coordinates on both records and filters inactive, exhausted, or already committed supply/demand. `buyer_requirement_id` identifies the requirement; `owner_id` identifies the owner profile. Buyer quality notes are included but not scored.
+Return `{"items": [...]}` of ranked matches. `farmer_id` and `owner_id` are profile UUIDs; each route aggregates independently over that profile's listings or requirements. The optional `top_k` query parameter can be from 1 to 20 (default 5) and applies separately per listing/requirement. No eligible matches returns HTTP 200 with `{"items":[]}`. Each recommendation includes `buyer_requirement_id` (also `requirement_id`) for the specific requirement and the separate `owner_id`, so one owner's requirements remain distinct. Matching requires coordinates on both records and filters inactive, exhausted, or already committed supply/demand. Buyer quality notes are included but are not matching constraints in the MVP.
+
+## Service errors
+
+Request validation and request-derived service input failures use HTTP 422. Invalid stored marketplace/transaction data is logged and returned as a generic HTTP 500, rather than blamed on the caller. Missing model/dataset dependencies use HTTP 503; weather upstream failures use 502 or 504. Handled error bodies use FastAPI's `{"detail": "..."}` shape. Internal asset paths and upstream error details are not returned to clients.
 
 ### `POST /pricing/recommendation`
 
@@ -115,7 +154,7 @@ Request:
 {"listing_id": "UUID", "calculation_date": "2026-12-19"}
 ```
 
-`calculation_date` is optional. The recommendation uses active records for the same crop, state, and district, and excludes committed quantities. It does not change the listing's asking price. Storage conditions must be one of `Covered`, `Indoors`, `Partially covered`, `In the field`, or `Uncovered pile`; unrecognized values return `422`.
+`calculation_date` is optional. The recommendation uses active records for the same crop, state, and district, and excludes committed quantities. It does not change the listing's asking price. Stored listing storage conditions must map to `Covered`, `Indoors`, `Partially covered`, `In the field`, or `Uncovered pile`; unrecognized stored values return a generic `500` and are logged.
 
 ### `GET /impact`
 

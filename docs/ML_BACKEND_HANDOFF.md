@@ -12,7 +12,7 @@ The backend now includes and has API tests for the ML branch's matching, dynamic
 - `GET /impact` calls `impact_calculator.py`, using confirmed actual deliveries and keeping calculated commissions separate from verified payments.
 - `data/crop_yield.csv` and `data/crop_coefficients.csv` are included for location selectors and future residue-estimator work.
 
-The residue estimator, fire-risk predictor, photo analysis, S3, agent APIs, and verified payment ingestion are still not connected. Blocking weather/network calls and model dependencies need a coordinated supported Python environment before those routes can be enabled.
+The residue estimator, fire-risk predictor, and visual image analyzer are now connected at the API layer. The backend imports their service modules, risk model artifacts, and pinned runtime dependencies from the ML branch. S3 persistence, agent APIs, and verified payment ingestion remain unconnected. The intended runtime is Python 3.13.9 with the exact pins in `requirements-ml.txt`; deployments must install the combined requirements and include the model/data files.
 
 ## 1. Residue estimation — implementation present
 
@@ -164,9 +164,9 @@ Please avoid making service modules depend on backend route code. The intended d
 
 | Backend route | Service |
 |---|---|
-| `POST /predict/residue` | Pending: `estimate_residue()` |
-| `POST /predict/risk` | Pending: `predict_fire_risk()` |
-| `POST /quality/analyze` | Pending: `quality_analyzer.py` |
+| `POST /predict/residue` | Integrated: `estimate_residue()`; recovery inputs optional; results not persisted |
+| `POST /predict/risk` | Integrated: `predict_fire_risk()`; blocking call runs in worker pool |
+| `POST /quality/analyze` | Integrated: `analyze_quality()`; multipart `file`, bounded to 10 MiB, no S3 persistence |
 | `GET /matches/farmer/{id}` and `GET /matches/owner/{id}` | Integrated: `buyer_matcher.py` |
 | `POST /pricing/recommendation` and order completion settlement | Integrated: `earnings_calculator.py` |
 | `GET /impact` | Integrated: `impact_calculator.py` |
