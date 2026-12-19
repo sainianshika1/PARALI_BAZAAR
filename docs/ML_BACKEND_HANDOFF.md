@@ -4,13 +4,15 @@ This note is for the ML/service teammate. The backend needs stable function inpu
 
 ## Current status
 
-The backend branch currently contains the FastAPI/PostgreSQL foundation, but no marketplace models or ML routes.
+The backend now includes and has API tests for the ML branch's matching, dynamic-pricing, commission-calculation, and impact services:
 
-In the current local snapshot of `feature/ai-ml-aws`:
+- `GET /matches/farmer/{farmer_id}` and `GET /matches/owner/{owner_id}` call `buyer_matcher.py`.
+- `POST /pricing/recommendation` calls `earnings_calculator.py` and returns a suggestion only; it does not change the listing price.
+- `PATCH /orders/{order_id}/status` calculates and saves a 2.5% farmer + 2.5% owner commission snapshot when delivery is completed.
+- `GET /impact` calls `impact_calculator.py`, using confirmed actual deliveries and keeping calculated commissions separate from verified payments.
+- `data/crop_yield.csv` and `data/crop_coefficients.csv` are included for location selectors and future residue-estimator work.
 
-- `residue_estimator.py` and `risk_predictor.py` contain implementations.
-- The listed quality, matching, earnings, impact, S3, and agent files are empty placeholders. Their interfaces are therefore provisional and must come from you.
-- No final integration has been performed.
+The residue estimator, fire-risk predictor, photo analysis, S3, agent APIs, and verified payment ingestion are still not connected. Blocking weather/network calls and model dependencies need a coordinated supported Python environment before those routes can be enabled.
 
 ## 1. Residue estimation — implementation present
 
@@ -132,16 +134,16 @@ The risk service checks the scikit-learn version exactly. Please confirm the sup
 
 The estimator and risk service resolve datasets/artifacts relative to the repository root. Please confirm the deployed layout will keep `backend/services/`, `data/`, and `ml/` in those expected locations.
 
-## 4. Upcoming service contracts
+## 4. Remaining service contracts
 
 Please provide exact signatures, input types, output schemas, and examples for:
 
 | Module | Questions the backend needs answered |
 |---|---|
 | `quality_analyzer.py` | Function name; image input format; harvest/storage inputs; response fields; confidence/limitations; errors |
-| `buyer_matcher.py` | Required farmer/owner data; distance rules; filtering/ranking behavior; result schema |
-| `earnings_calculator.py` | Quantity/price units; currency; gross/net rules; expense inputs; result schema |
-| `impact_calculator.py` | Which completed records count; emission-factor source; result fields and assumptions |
+| `buyer_matcher.py` | Integrated; please confirm ranking/filtering assumptions and whether quality or additional constraints should be applied |
+| `earnings_calculator.py` | Commission and dynamic-price functions integrated; please confirm calculation rules remain 2.5% per side and identify any approved additional expense inputs |
+| `impact_calculator.py` | Integrated for confirmed completed deliveries; please provide approved emission-factor source and counterfactual assumptions before adding emissions estimates |
 | `s3_service.py` | Confirm ownership; upload/download function signatures; private/public access; returned object reference |
 | `agents/tools.py` | Tool names and signatures; whether tools are read-only; allowed side effects |
 | `agents/coordinator.py` | Agent call signature; request/response shape; timeout/error behavior |
@@ -158,19 +160,17 @@ For each module, also specify:
 
 Please avoid making service modules depend on backend route code. The intended direction is: routes validate input and handle HTTP/database work; service functions perform their domain processing and return documented results.
 
-## 5. Proposed route connections
-
-These are planned connections only; the backend will wait for your confirmed interfaces before wiring in unfinished services.
+## 5. Route connection status
 
 | Backend route | Service |
 |---|---|
-| `POST /predict/residue` | `estimate_residue()` |
-| `POST /predict/risk` | `predict_fire_risk()` |
-| `POST /quality/analyze` | `quality_analyzer.py` |
-| `GET /matches/farmer/{id}` and `GET /matches/owner/{id}` | `buyer_matcher.py` |
-| Order creation/update | `earnings_calculator.py` where needed |
-| `GET /impact` | `impact_calculator.py` |
-| `POST /agent/recommend` | `agents/coordinator.py` |
+| `POST /predict/residue` | Pending: `estimate_residue()` |
+| `POST /predict/risk` | Pending: `predict_fire_risk()` |
+| `POST /quality/analyze` | Pending: `quality_analyzer.py` |
+| `GET /matches/farmer/{id}` and `GET /matches/owner/{id}` | Integrated: `buyer_matcher.py` |
+| `POST /pricing/recommendation` and order completion settlement | Integrated: `earnings_calculator.py` |
+| `GET /impact` | Integrated: `impact_calculator.py` |
+| `POST /agent/recommend` | Pending: `agents/coordinator.py` |
 
 S3 ownership and the photo-upload flow must be agreed before the quality route is finalized.
 

@@ -183,7 +183,7 @@ class OrderStatusUpdate(APIModel):
     actor_id: UUID
     actual_quantity_delivered_t: float | None = Field(
         default=None,
-        ge=0,
+        gt=0,
         allow_inf_nan=False,
     )
     verified_quality_notes: str | None = Field(default=None, max_length=2000)
@@ -202,6 +202,20 @@ class OrderStatusUpdate(APIModel):
                 "Delivery details can only be supplied when completing an order."
             )
         return self
+
+
+class OrderSettlementRead(APIModel):
+    agreed_price_per_tonne_inr: float
+    gross_transaction_value_inr: float
+    farmer_commission_rate_pct: float
+    owner_commission_rate_pct: float
+    farmer_commission_inr: float
+    owner_commission_inr: float
+    farmer_proceeds_before_other_expenses_inr: float
+    owner_total_payable_inr: float
+    total_platform_commission_inr: float
+    currency: Literal["INR"]
+    calculated_at: datetime
 
 
 class OrderRead(APIModel):
@@ -225,7 +239,13 @@ class OrderRead(APIModel):
     updated_at: datetime
     accepted_quantity: float
     offered_price: float
+    settlement: OrderSettlementRead | None = None
 
 
 class OrderList(APIModel):
     items: list[OrderRead]
+
+
+class PriceRecommendationRequest(APIModel):
+    listing_id: UUID
+    calculation_date: date | None = None

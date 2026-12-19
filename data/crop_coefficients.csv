@@ -1,0 +1,8 @@
+crop_type,dry_matter_fraction,slope,intercept_t_per_ha,region,mass_basis,recoverable_fraction,recovery_source,source
+Rice,0.89,0.95,2.46,Global default,dry matter,,,IPCC 2006 Guidelines Volume 4 Chapter 11 Table 11.2 p. 11.17
+Wheat,0.89,1.51,0.52,Global default,dry matter,,,IPCC 2006 Guidelines Volume 4 Chapter 11 Table 11.2 p. 11.17
+Winter wheat,0.89,1.61,0.4,Global default,dry matter,,,IPCC 2006 Guidelines Volume 4 Chapter 11 Table 11.2 p. 11.17
+Maize,0.87,1.03,0.61,Global default,dry matter,,,IPCC 2006 Guidelines Volume 4 Chapter 11 Table 11.2 p. 11.17
+Barley,0.89,0.98,0.59,Global default,dry matter,,,IPCC 2006 Guidelines Volume 4 Chapter 11 Table 11.2 p. 11.17
+Millet,0.9,1.43,0.14,Global default,dry matter,,,IPCC 2006 Guidelines Volume 4 Chapter 11 Table 11.2 p. 11.17
+Sorghum,0.89,0.88,1.33,Global default,dry matter,,,IPCC 2006 Guidelines Volume 4 Chapter 11 Table 11.2 p. 11.17

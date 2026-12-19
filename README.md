@@ -12,9 +12,11 @@ The backend currently provides:
 - CORS support for the local Vite frontend.
 - Farmer, owner, residue-listing, and buyer-requirement APIs.
 - Order offers and state transitions with quantity reservation on farmer acceptance.
+- Location selectors, farmer/owner matching, price recommendations, and completed-delivery impact summaries.
+- Order settlement snapshots with the agreed 2.5% farmer and 2.5% owner commission calculation.
 - Fixed-code demo OTP endpoints (not secure authentication).
 
-See [the backend API contract](docs/BACKEND_API_CONTRACT.md) for endpoint details and pending integrations. ML services, secure authentication, S3 image storage, and agents are not connected yet.
+See [the backend API contract](docs/BACKEND_API_CONTRACT.md) for endpoint details and pending integrations. Residue estimation, fire risk, image analysis, secure authentication, S3 image storage, payment verification, and agents are not connected yet. Calculated commissions are not evidence of collected payment.
 
 ### Run with Docker
 

@@ -1,12 +1,12 @@
-# Frontend ↔ Backend: Decisions Needed
+thi# Frontend ↔ Backend: Integration Status and Remaining Items
 
-This note is for the frontend teammate. Please confirm the questions below so the backend can define database fields and API request/response models that match the UI.
+This note summarizes the current frontend/backend contract and lists integration work that remains.
 
 ## Current status
 
-The backend branch has the FastAPI/PostgreSQL foundation and health endpoints. Marketplace models and routes are not defined yet, so we can still agree on the data contract before either side hard-codes it.
+The backend contract is implemented for profiles, listings, requirements, offers/orders, location selectors, matching, pricing recommendations, and delivery impact. See `BACKEND_API_CONTRACT.md` for exact current payloads.
 
-The current frontend implementation on the `ANSHIKA` branch uses the fields and API calls summarized below. These are observations, not final decisions.
+The frontend still needs to connect or verify these contracts. Residue estimation, fire-risk, image analysis, agent recommendations, secure sessions, and S3 upload are not implemented on the backend yet.
 
 ## 1. Farmer profile and location
 
@@ -105,33 +105,27 @@ Please confirm that these fields and units should remain. Does an owner also nee
 
 ## 5. API paths and response shapes
 
-The current frontend calls or expects these paths:
+The frontend calls or expects these paths; the status column shows backend availability:
 
-| Action | Current path |
-|---|---|
-| Register farmer / owner | `POST /farmers`, `POST /owners` |
-| Create residue / requirement | `POST /farmers/residue`, `POST /owners/requirements` |
-| Estimate residue | `POST /predict/residue` |
-| Predict risk | `POST /predict/risk` |
-| Analyze a photo | `POST /quality/analyze` |
-| Get matches | `GET /matches/farmer/{id}`, `GET /matches/owner/{id}` |
-| Create offer | `POST /orders` |
-| Update order status | `PATCH /orders/{id}/status` |
-| List orders | `GET /orders?farmer_id=...` or `GET /orders?owner_id=...` |
-| Get impact / recommendation | `GET /impact`, `POST /agent/recommend` |
+| Action | Path | Status |
+|---|---|---|
+| Register farmer / owner | `POST /farmers`, `POST /owners` | Available |
+| Create residue / requirement | `POST /farmers/residue`, `POST /owners/requirements` | Available |
+| Estimate residue | `POST /predict/residue` | Pending |
+| Predict risk | `POST /predict/risk` | Pending |
+| Analyze a photo | `POST /quality/analyze` | Pending |
+| Get matches | `GET /matches/farmer/{id}`, `GET /matches/owner/{id}` | Available; IDs are farmer/owner profile UUIDs |
+| Get price suggestion | `POST /pricing/recommendation` | Available; suggestion only |
+| Create offer | `POST /orders` | Available |
+| Update order status | `PATCH /orders/{id}/status` | Available |
+| List orders | `GET /orders?farmer_id=...` or `GET /orders?owner_id=...` | Available |
+| Get impact / recommendation | `GET /impact`, `POST /agent/recommend` | Impact available; agent pending |
 
-Please confirm whether the frontend will keep these paths. Also confirm:
-
-- Should list endpoints return a JSON array or an object such as `{"items": [...]}`?
-- Which fields should each dashboard receive for a farmer, owner, residue, requirement, match, and order?
-- Does the frontend need pagination or filtering for the hackathon MVP?
-- Should API validation errors use FastAPI's standard `{"detail": ...}` response?
-
-The current frontend expects estimate responses with a flat quantity field, but the ML estimator returns nested `estimates` fields. Please confirm which response shape the frontend can consume.
+List routes return `{"items": [...]}`. Use `buyer_requirement_id` for the purchasing requirement and `owner_id` for the owner profile. Price requests use `listing_id`, not `land_area_ha`. Demo impact should use `actual_quantity_delivered_t` from completed orders rather than accepted quantity.
 
 ## 6. Offers and order statuses
 
-The frontend currently sends `status: "pending"` when creating an offer. Please agree on one status list and valid transitions before the backend stores it.
+The backend creates new offers with status `offered`; `pending` is not a stored status. Only a farmer can accept/reject an offer, an owner can cancel an unanswered offer, and an owner completes an accepted order with the actual delivered quantity.
 
 Suggested statuses for discussion:
 

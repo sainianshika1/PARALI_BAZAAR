@@ -302,6 +302,14 @@ def test_order_offer_acceptance_reserves_quantity_and_owner_completes_delivery()
     assert completed.json()["status"] == "completed"
     assert completed.json()["actual_quantity_delivered_t"] == 5.5
     assert completed.json()["delivery_confirmed"] is True
+    settlement = completed.json()["settlement"]
+    assert settlement["agreed_price_per_tonne_inr"] == 1750
+    assert settlement["gross_transaction_value_inr"] == 9625
+    assert settlement["farmer_commission_rate_pct"] == 2.5
+    assert settlement["owner_commission_rate_pct"] == 2.5
+    assert settlement["farmer_commission_inr"] == 240.62
+    assert settlement["owner_commission_inr"] == 240.62
+    assert settlement["total_platform_commission_inr"] == 481.24
 
     listed = request("GET", f"/orders?farmer_id={farmer['id']}")
     assert listed.status_code == 200
@@ -425,6 +433,164 @@ def test_order_cannot_complete_above_accepted_quantity() -> None:
     assert unchanged.json()["status"] == "accepted"
 
 
+def test_order_cannot_complete_with_zero_delivered_quantity() -> None:
+    farmer = make_farmer()
+    owner = make_owner()
+    listing = make_listing(farmer["id"])
+    requirement = make_requirement(owner["id"])
+    offer = make_offer(owner["id"], listing["id"], requirement["id"], 3)
+
+    accepted = request(
+        "PATCH",
+        f"/orders/{offer['id']}/status",
+        {
+            "status": "accepted",
+            "actor_role": "farmer",
+            "actor_id": farmer["id"],
+        },
+    )
+    assert accepted.status_code == 200
+
+    zero_delivery = request(
+        "PATCH",
+        f"/orders/{offer['id']}/status",
+        {
+            "status": "completed",
+            "actor_role": "owner",
+            "actor_id": owner["id"],
+            "actual_quantity_delivered_t": 0,
+        },
+    )
+    assert zero_delivery.status_code == 422
+
+
+def test_matches_respect_reserved_quantities_and_return_requirement_ids() -> None:
+    farmer = make_farmer()
+    owner = make_owner()
+    listing = make_listing(farmer["id"], quantity=8)
+    requirement = make_requirement(owner["id"], quantity=20)
+    offer = make_offer(owner["id"], listing["id"], requirement["id"], 6)
+
+    accepted = request(
+        "PATCH",
+        f"/orders/{offer['id']}/status",
+        {
+            "status": "accepted",
+            "actor_role": "farmer",
+            "actor_id": farmer["id"],
+        },
+    )
+    assert accepted.status_code == 200
+
+    farmer_matches = request("GET", f"/matches/farmer/{farmer['id']}")
+    owner_matches = request("GET", f"/matches/owner/{owner['id']}")
+
+    assert farmer_matches.status_code == 200
+    assert owner_matches.status_code == 200
+    farmer_item = farmer_matches.json()["items"][0]
+    owner_item = owner_matches.json()["items"][0]
+    assert farmer_item["matched_quantity_t"] == 2
+    assert farmer_item["buyer_requirement_id"] == requirement["id"]
+    assert farmer_item["requirement_id"] == requirement["id"]
+    assert farmer_item["owner_id"] == owner["id"]
+    assert owner_item["matched_quantity_t"] == 2
+    assert owner_item["buyer_requirement_id"] == requirement["id"]
+    assert owner_item["residue_id"] == listing["id"]
+
+
+def test_price_recommendation_returns_optional_suggestion_without_changing_ask() -> None:
+    farmer = make_farmer()
+    owner = make_owner()
+    listing = make_listing(farmer["id"])
+    make_requirement(owner["id"])
+
+    response = request(
+        "POST",
+        "/pricing/recommendation",
+        {"listing_id": listing["id"]},
+    )
+
+    assert response.status_code == 200
+    assert "recommended_price_per_tonne_inr" in response.json()
+    saved_listing = request(
+        "GET",
+        f"/farmers/{farmer['id']}/residue",
+    ).json()["items"][0]
+    assert saved_listing["asking_price_per_tonne_inr"] == 1800
+
+
+def test_price_recommendation_rejects_unknown_storage_label() -> None:
+    farmer = make_farmer()
+    update = request(
+        "POST",
+        "/farmers/residue",
+        {
+            "farmer_id": farmer["id"],
+            "crop_type": "Wheat",
+            "state": "Punjab",
+            "district": "Ludhiana",
+            "available_quantity_t": 3,
+            "asking_price_per_tonne_inr": 1800,
+            "harvest_date": "2026-12-01",
+            "field_clearing_deadline": "2099-12-28",
+            "storage_conditions": "Mystery storage",
+        },
+    )
+    assert update.status_code == 201
+
+    response = request(
+        "POST",
+        "/pricing/recommendation",
+        {"listing_id": update.json()["id"]},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"].startswith(
+        "Price recommendation cannot interpret"
+    )
+
+
+def test_impact_counts_completed_delivered_quantity_and_calculated_commissions() -> None:
+    farmer = make_farmer()
+    owner = make_owner()
+    listing = make_listing(farmer["id"], quantity=8)
+    requirement = make_requirement(owner["id"], quantity=20)
+    offer = make_offer(owner["id"], listing["id"], requirement["id"], 6)
+
+    accepted = request(
+        "PATCH",
+        f"/orders/{offer['id']}/status",
+        {
+            "status": "accepted",
+            "actor_role": "farmer",
+            "actor_id": farmer["id"],
+        },
+    )
+    assert accepted.status_code == 200
+
+    completed = request(
+        "PATCH",
+        f"/orders/{offer['id']}/status",
+        {
+            "status": "completed",
+            "actor_role": "owner",
+            "actor_id": owner["id"],
+            "actual_quantity_delivered_t": 5.5,
+        },
+    )
+    assert completed.status_code == 200
+
+    response = request("GET", "/impact")
+    assert response.status_code == 200
+    impact = response.json()
+    assert impact["completed_transaction_count"] == 1
+    assert impact["actual_residue_delivered_t"] == 5.5
+    assert impact["estimated_avoided_emissions_kg_co2e"] is None
+    assert impact["commission_impact"]["calculated_farmer_commission_inr"] == 240.62
+    assert impact["commission_impact"]["calculated_buyer_commission_inr"] == 240.62
+    assert impact["commission_impact"]["actual_collected_platform_commission_revenue_inr"] is None
+
+
 def test_owner_cannot_offer_on_another_owners_requirement() -> None:
     farmer = make_farmer()
     owner = make_owner()
@@ -469,6 +635,23 @@ def test_location_options_use_crop_yield_dataset(
     assert districts.json() == {"items": ["Amritsar", "Ludhiana"]}
 
 
+def test_bundled_crop_yield_dataset_enables_location_options() -> None:
+    locations._read_location_data.cache_clear()
+    try:
+        states = request("GET", "/locations/states")
+        districts = request("GET", "/locations/districts?state=Punjab")
+
+        assert states.status_code == 200
+        assert "Punjab" in states.json()["items"]
+        assert districts.status_code == 200
+        assert any(
+            district.casefold() == "ludhiana"
+            for district in districts.json()["items"]
+        )
+    finally:
+        locations._read_location_data.cache_clear()
+
+
 def test_application_startup_creates_marketplace_tables() -> None:
     Base.metadata.drop_all(bind=engine)
 
@@ -484,4 +667,5 @@ def test_application_startup_creates_marketplace_tables() -> None:
         "residue_listings",
         "buyer_requirements",
         "orders",
+        "order_settlements",
     }.issubset(tables)

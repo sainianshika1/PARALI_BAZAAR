@@ -307,3 +307,73 @@ class Order(Base):
         onupdate=utc_now,
         nullable=False,
     )
+
+
+class OrderSettlement(Base):
+    __tablename__ = "order_settlements"
+    __table_args__ = (
+        CheckConstraint(
+            "gross_transaction_value_inr >= 0",
+            name="ck_settlement_gross_value_nonnegative",
+        ),
+        CheckConstraint(
+            "farmer_commission_inr >= 0",
+            name="ck_settlement_farmer_commission_nonnegative",
+        ),
+        CheckConstraint(
+            "owner_commission_inr >= 0",
+            name="ck_settlement_owner_commission_nonnegative",
+        ),
+        CheckConstraint(
+            "total_platform_commission_inr >= 0",
+            name="ck_settlement_platform_commission_nonnegative",
+        ),
+    )
+
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("orders.id", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    agreed_price_per_tonne_inr: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
+    )
+    gross_transaction_value_inr: Mapped[Decimal] = mapped_column(
+        Numeric(14, 2),
+        nullable=False,
+    )
+    farmer_commission_rate_pct: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2),
+        nullable=False,
+    )
+    owner_commission_rate_pct: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2),
+        nullable=False,
+    )
+    farmer_commission_inr: Mapped[Decimal] = mapped_column(
+        Numeric(14, 2),
+        nullable=False,
+    )
+    owner_commission_inr: Mapped[Decimal] = mapped_column(
+        Numeric(14, 2),
+        nullable=False,
+    )
+    farmer_proceeds_before_other_expenses_inr: Mapped[Decimal] = mapped_column(
+        Numeric(14, 2),
+        nullable=False,
+    )
+    owner_total_payable_inr: Mapped[Decimal] = mapped_column(
+        Numeric(14, 2),
+        nullable=False,
+    )
+    total_platform_commission_inr: Mapped[Decimal] = mapped_column(
+        Numeric(14, 2),
+        nullable=False,
+    )
+    currency: Mapped[str] = mapped_column(String(3), default="INR", nullable=False)
+    calculated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )

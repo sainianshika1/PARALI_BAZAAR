@@ -1,6 +1,5 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Iterable
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -13,29 +12,27 @@ from backend.models import (
     BuyerRequirement,
     Farmer,
     Order,
+    OrderSettlement,
     Owner,
     ResidueListing,
     utc_now,
 )
-from backend.schemas import OrderCreate, OrderList, OrderRead, OrderStatusUpdate
+from backend.schemas import (
+    OrderCreate,
+    OrderList,
+    OrderRead,
+    OrderSettlementRead,
+    OrderStatusUpdate,
+)
+from backend.services.earnings_calculator import calculate_transaction_commission
+from backend.services.inventory import (
+    RESERVING_STATUSES,
+    quantity_consumed,
+)
 
 
 router = APIRouter(tags=["orders"])
 INDIA_TIMEZONE = ZoneInfo("Asia/Kolkata")
-RESERVING_STATUSES = {"accepted", "completed"}
-
-
-def _quantity_consumed(orders: Iterable[Order]) -> Decimal:
-    consumed = Decimal("0")
-    for order in orders:
-        if order.status == "accepted" and order.accepted_quantity_t is not None:
-            consumed += order.accepted_quantity_t
-        elif (
-            order.status == "completed"
-            and order.actual_quantity_delivered_t is not None
-        ):
-            consumed += order.actual_quantity_delivered_t
-    return consumed
 
 
 def _related_orders(
@@ -54,7 +51,7 @@ def _related_orders(
 
 
 def _remaining_listing_quantity(db: Session, listing: ResidueListing) -> Decimal:
-    reserved = _quantity_consumed(
+    reserved = quantity_consumed(
         _related_orders(db, residue_id=listing.id)
     )
     return listing.available_quantity_t - reserved
@@ -64,7 +61,7 @@ def _remaining_requirement_quantity(
     db: Session,
     requirement: BuyerRequirement,
 ) -> Decimal:
-    committed = _quantity_consumed(
+    committed = quantity_consumed(
         _related_orders(db, requirement_id=requirement.id)
     )
     return requirement.quantity_t - committed
@@ -79,6 +76,7 @@ def _read_order(db: Session, order: Order) -> OrderRead:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Order references missing marketplace data.",
         )
+    settlement = db.get(OrderSettlement, order.id)
 
     return OrderRead(
         id=order.id,
@@ -113,6 +111,11 @@ def _read_order(db: Session, order: Order) -> OrderRead:
             else order.offered_quantity_t
         ),
         offered_price=float(order.offered_price_per_tonne_inr),
+        settlement=(
+            OrderSettlementRead.model_validate(settlement)
+            if settlement is not None
+            else None
+        ),
     )
 
 
@@ -336,6 +339,51 @@ def update_order_status(
             )
         order.actual_quantity_delivered_t = Decimal(
             str(delivered_quantity)
+        )
+        commission = calculate_transaction_commission(
+            quantity_t=delivered_quantity,
+            agreed_price_per_tonne_inr=float(
+                order.offered_price_per_tonne_inr
+            ),
+            farmer_commission_rate_pct=2.5,
+            buyer_commission_rate_pct=2.5,
+        )
+        db.add(
+            OrderSettlement(
+                order_id=order.id,
+                agreed_price_per_tonne_inr=Decimal(
+                    str(commission["agreed_price_per_tonne_inr"])
+                ),
+                gross_transaction_value_inr=Decimal(
+                    str(commission["gross_transaction_value_inr"])
+                ),
+                farmer_commission_rate_pct=Decimal(
+                    str(commission["farmer_commission_rate_pct"])
+                ),
+                owner_commission_rate_pct=Decimal(
+                    str(commission["buyer_commission_rate_pct"])
+                ),
+                farmer_commission_inr=Decimal(
+                    str(commission["farmer_commission_inr"])
+                ),
+                owner_commission_inr=Decimal(
+                    str(commission["buyer_commission_inr"])
+                ),
+                farmer_proceeds_before_other_expenses_inr=Decimal(
+                    str(
+                        commission[
+                            "farmer_proceeds_before_other_expenses_inr"
+                        ]
+                    )
+                ),
+                owner_total_payable_inr=Decimal(
+                    str(commission["buyer_total_payable_inr"])
+                ),
+                total_platform_commission_inr=Decimal(
+                    str(commission["total_platform_commission_inr"])
+                ),
+                currency=commission["currency"],
+            )
         )
         order.delivery_confirmed = True
         order.verified_quality_notes = payload.verified_quality_notes

@@ -6,10 +6,10 @@ This document describes the current MVP backend endpoints. It is not a productio
 
 - Crop values are `Rice`, `Wheat`, `Maize`, or `Barley`. The UI may display “Paddy” but must send `Rice`.
 - Quantities are in tonnes; prices are INR per tonne.
-- Farmer-confirmed available quantity is separate from the optional residue estimate. The estimate is not calculated until the ML service is connected.
+- Farmer-confirmed available quantity is separate from the optional residue estimate. The residue-estimation API is not connected yet.
 - Farmer asking price is separate from any suggested market price.
 - Coordinates are optional, but latitude and longitude must be sent together.
-- Buyer quality requirements are stored for manual checking; the current matcher does not evaluate them.
+- Buyer quality requirements are stored for manual checking; matching does not evaluate them.
 - Order states are `offered`, `accepted`, `rejected`, `cancelled`, and `completed`.
 
 ## Profiles and demo sign-in
@@ -58,7 +58,7 @@ Create a buyer requirement using `owner_id`, `crop_type`, `quantity`, `price`, `
 
 ### Location selectors
 
-`GET /locations/states` and `GET /locations/districts?state=Punjab` return `{"items": [...]}`. The endpoints need `data/crop_yield.csv`; when that dataset is absent or unreadable they return `503`.
+`GET /locations/states` and `GET /locations/districts?state=Punjab` return `{"items": [...]}` from the bundled `data/crop_yield.csv`; when that dataset is absent or unreadable they return `503`.
 
 ## Orders
 
@@ -99,12 +99,36 @@ Acceptance rechecks available farmer supply and buyer demand in a database trans
 
 The response includes the explicit fields `offered_quantity_t`, `accepted_quantity_t`, and `actual_quantity_delivered_t`. It also includes the legacy `accepted_quantity` and `offered_price` aliases for the current frontend.
 
+Completing an order calculates a settlement from actual delivered tonnes multiplied by the accepted offer price. The saved settlement applies 2.5% commission to the farmer and 2.5% to the owner, rounded to INR cents. It is returned as `settlement` in the order response. These are calculated amounts only; they do not mean a payment was made or verified.
+
+## Matching, price, and impact
+
+### `GET /matches/farmer/{farmer_id}` and `GET /matches/owner/{owner_id}`
+
+Return `{"items": [...]}` of ranked matches. An optional `top_k` query parameter can be from 1 to 20 (default 5). Matching requires coordinates on both records and filters inactive, exhausted, or already committed supply/demand. `buyer_requirement_id` identifies the requirement; `owner_id` identifies the owner profile. Buyer quality notes are included but not scored.
+
+### `POST /pricing/recommendation`
+
+Request:
+
+```json
+{"listing_id": "UUID", "calculation_date": "2026-12-19"}
+```
+
+`calculation_date` is optional. The recommendation uses active records for the same crop, state, and district, and excludes committed quantities. It does not change the listing's asking price. Storage conditions must be one of `Covered`, `Indoors`, `Partially covered`, `In the field`, or `Uncovered pile`; unrecognized values return `422`.
+
+### `GET /impact`
+
+Returns an impact summary based on completed orders with confirmed delivery and actual delivered quantity. Calculated commissions are reported separately from payments collected. No payment is considered collected without a verified payment record; verified payment ingestion is not connected. Emissions remain unavailable without approved emission factors and counterfactual data.
+
 ## Not connected yet
 
 - Secure login/session tokens and authorization.
-- ML residue estimation, fire-risk, visual-analysis, matching, market-price, and impact services.
-- S3 photo upload, access control, and deletion.
+- ML residue estimation and fire-risk services.
+- Image analysis and S3 photo upload, access control, and deletion.
 - Buyer quality checking beyond the saved manual notes.
 - Order amendments for quantities above the accepted amount.
+- Payment-provider integration and trusted verification/persistence of payment records.
+- Agent recommendations.
 
 Tables are currently created from SQLAlchemy metadata at application startup. `create_all()` does not migrate existing databases; use migrations before evolving a deployed schema.
