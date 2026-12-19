@@ -1,0 +1,816 @@
+# PARALI_BAZAAR — ML Service Handoff for Member 3
+
+**Audience:** Member 3 (AI agent development and integration)
+**Status:** Source-checked service reference, 19 December 2026
+**Scope:** The nine existing functions below in `backend/services/`. These are ML/marketplace calculation services, not agent tools or an agent implementation.
+
+This handoff documents callable ML service contracts and integration safeguards for Member 3. Agent code, prompts, tools, coordinator, model selection, credentials, and agent-specific request/response behavior are outside its scope and remain exclusively Member 3's responsibility. The planned FastAPI routes and backend/database adapters are not implemented or verified here. See [ML_BACKEND_RESPONSE.md](./ML_BACKEND_RESPONSE.md) for the longer source-checked integration handoff.
+
+## Integration safeguards
+
+- `estimates.generated_residue_t` is estimated gross dry residue. It is never confirmed saleable inventory. Preserve farmer-confirmed listing quantity independently; do not copy this estimate into available stock.
+- Fire risk is a regional satellite-fire advisory, not a prediction that an individual farm or residue pile will ignite or burn.
+- OpenCV reports image-pixel measurements and suitability heuristics only. It does not verify crop identity, moisture, contamination, or commercial residue quality.
+- Matching results are recommendations only. They do not reserve inventory, create orders, reduce demand, confirm transactions, or mutate listing quantities.
+- Dynamic price is advisory. Keep it separate from the farmer's editable asking price and agreed transaction price; do not change the asking price automatically.
+- Commission is 2.5% from each party. Calculate using agreed transaction value, then reconcile using actual delivered tonnes and the final agreed INR/tonne price.
+- Calculated commission is not collected revenue. Count commission as collected only from verified payment records.
+- Environmental estimates require compatible verified emission factors and counterfactual evidence. Missing evidence means unavailable/null emissions with explicit reasons, never invented estimates. Preserve nulls and unavailable reasons in adapters and UI.
+- For `GET /matches/owner/{requirement_id}`, the URL UUID is the purchasing-requirement ID, not the owner profile ID. The backend passes this requirement UUID through `match_farmers()`' existing `buyer_id` field and exposes `buyer_requirement_id` and `owner_id` separately in the planned API response. The farmer-side `match_buyers()` outward ID mapping and dynamic-pricing adapter mapping remain unresolved; do not infer them.
+- `predict_fire_risk()` makes a blocking weather request. Run it in a synchronous route or offload it to a worker thread; never block an async event loop.
+- These services do not provide database access, authentication, authorization, order reservation, settlement persistence, or transaction persistence. Coordinate those with Member 2.
+
+## Verified runtime
+
+- **Python:** local environment and combined backend target are Python 3.13.9. Member 2's Dockerfile uses `Python 3.13-slim`; Linux runtime compatibility has not been verified.
+- **Exact ML pins** from `requirements-ml.txt`:
+
+  ```text
+  numpy==2.5.5
+  pandas==3.1.2
+  scikit-learn==1.10.0
+  joblib==1.6.0
+  opencv-python-headless==5.1.0.95
+  ```
+
+- **Runtime artifacts:**
+  - Residue estimator: `data/crop_yield.csv` and `data/crop_coefficients.csv`.
+  - Fire-risk predictor: `ml/risk_model.pkl`, `ml/risk_model_metadata.json`, and importable `ml/train.py` (the saved pickle references model/transformer classes from that module). Prediction does not need the training CSVs and does not train at startup.
+  - Image analysis: OpenCV (`cv2`) and NumPy; no saved image model.
+  - Matcher, earnings, pricing, commission, and impact: Python standard library, except impact's package-relative imports from `earnings_calculator.py`.
+- ML services do not require AWS credentials or service environment variables. Fire-risk inference requires outbound Open-Meteo access but no API key. Live weather availability is not guaranteed.
+- The permanent suite command is `.\venv\Scripts\python.exe -m unittest discover -s tests -t . -v`. The independent post-rebase terminal result was **75 tests passed in 22.408 seconds** (`Ran 75 tests in 22.408s`, `OK`). A subsequent Copilot verification run independently reported **75 tests passed, 0 failures, 0 errors, 0 skipped in 10.051 seconds**. Both are separate runs; no new run is claimed here. The `-t .` argument establishes the repository root for `tests.ml` package discovery. OpenCV warning/error log lines emitted by the intentionally corrupted PNG test are expected; the test passes by checking rejection. Fixtures are synthetic, not marketplace, payment, forecast, or environmental evidence.
+
+## 1. `estimate_residue()`
+
+### Purpose and use
+
+Estimate gross above-ground dry crop residue from historical location yield, crop coefficients, and field area. Use to inform an estimate only, not to assert an amount measured or available for sale.
+
+### Import and exact signature
+
+```python
+from backend.services.residue_estimator import estimate_residue
+
+estimate_residue(
+    *,
+    crop_type: str,
+    state: str,
+    district: str,
+    area_ha: float,
+    recoverable_fraction: Optional[float] = None,
+    recovery_source: Optional[str] = None,
+    reserved_or_committed_t: Optional[float] = None,
+) -> Dict[str, Any]
+```
+
+### Inputs and validation
+
+| Input | Required | Type / units | Rules |
+|---|---:|---|---|
+| `crop_type` | Yes | `str` | Must match a coefficient row, case-insensitively. Supported crops: Rice, Wheat, Maize, Barley. `Paddy` is not an alias. |
+| `state`, `district` | Yes | `str` | Non-empty; must match usable crop-yield records, case-insensitively. |
+| `area_ha` | Yes | `int` or `float` | Finite and greater than zero; boolean values are rejected. Units: hectares. |
+| `recoverable_fraction` | No | `int`, `float`, or `None` | Unitless fraction in [0, 1]; requires `recovery_source`. |
+| `recovery_source` | No | non-empty `str` or `None` | Invalid unless `recoverable_fraction` is supplied. |
+| `reserved_or_committed_t` | No | `int`, `float`, or `None` | Finite, non-negative tonnes; cannot exceed generated residue or, if supplied, recoverable residue. |
+
+Historical yields require calculated, valid tonne/hectare CSV rows. Seasonal records are combined by annual area and production when a Whole Year record is absent; the function uses the median annual yield. Coefficients must have dry-matter mass basis and valid numeric fields.
+
+### Example call
+
+```python
+result = estimate_residue(
+    crop_type="Rice",
+    state="Punjab",
+    district="Ludhiana",
+    area_ha=1,
+)
+```
+
+### Example JSON response
+
+Example from the local crop CSVs (a test/demo lookup, not a farmer-confirmed quantity):
+
+```json
+{
+  "crop": {
+    "type": "Rice",
+    "state": "Punjab",
+    "district": "Ludhiana",
+    "region": "Global default"
+  },
+  "inputs": {
+    "area_ha": 1.0,
+    "yield_t_per_ha": 4.349241971680901,
+    "dry_yield_t_per_ha": 3.8708253547960023
+  },
+  "estimates": {
+    "harvested_product_t": 4.349241971680901,
+    "residue_per_hectare_t": 6.1372840870562015,
+    "generated_residue_t": 6.1372840870562015,
+    "recoverable_residue_t": null,
+    "available_for_sale_t": null
+  },
+  "status": "gross_estimate_only"
+}
+```
+
+The full response also contains coefficient provenance, assumptions, and recovery details.
+
+### Output interpretation
+
+- `estimates.generated_residue_t` is gross estimated residue in tonnes. It is not measured, recoverable, or saleable stock.
+- `recoverable_residue_t` is populated only when a recoverability fraction and source are supplied. `available_for_sale_t` is populated only when both recovery and reserved/committed quantity are supplied.
+- Formula: `dry_yield_t_per_ha = historical_yield_t_per_ha * dry_matter_fraction`; `residue_per_hectare_t = dry_yield_t_per_ha * slope + intercept_t_per_ha`; generated residue is area × residue per hectare.
+- Output also has `crop`, `inputs`, `coefficient`, `assumptions`, `recovery`, `estimates`, and `status`.
+
+### Failures, runtime, and limitations
+
+- Raises `ValueError` for invalid input, unsupported crop, no valid location yield, invalid/conflicting data, or invalid coefficients.
+- Raises `FileNotFoundError` when either required CSV is absent. Pandas is imported lazily (`ImportError` if absent); pandas CSV parser errors can propagate.
+- Requires pandas and both `data/` CSV files. Paths resolve relative to the project root, not the current working directory. Reads both CSVs synchronously during the call; no network, model, database, or API dependency.
+- Yield mass basis is not documented by the yield dataset and is assumed to require dry-matter conversion. Estimates depend on historical records and coefficients; they do not prove actual production, residue recovery, or farmer sale intent.
+
+## 2. `predict_fire_risk()`
+
+### Purpose and use
+
+Predict a regional satellite-detected active-fire signal from coordinates, date, and Open-Meteo daily weather. Present only as a regional advisory, never as individual-farm ignition or residue-burning confirmation.
+
+### Import and exact signature
+
+```python
+from backend.services.risk_predictor import predict_fire_risk
+
+predict_fire_risk(
+    latitude: float,
+    longitude: float,
+    prediction_date: Optional[Union[date, datetime, str]] = None,
+) -> Dict[str, Any]
+```
+
+### Inputs and validation
+
+| Input | Required | Type / units | Rules |
+|---|---:|---|---|
+| `latitude` | Yes | finite real number, decimal degrees | Inclusive range -90 to 90; booleans rejected. |
+| `longitude` | Yes | finite real number, decimal degrees | Inclusive range -180 to 180; booleans rejected. |
+| `prediction_date` | No | `date`, `datetime`, strict ISO date string, or `None` | String must be `YYYY-MM-DD`. Defaults to today's Asia/Kolkata date. Naive datetime uses its date component; aware datetime is converted to Asia/Kolkata first. |
+
+The service fetches daily max/min temperature (°C), precipitation sum (mm), max wind (km/h), and mean relative humidity (%) in Asia/Kolkata. It appends coordinates and month to the saved model's original input feature set; the serialized pipeline performs feature engineering.
+
+### Example call
+
+```python
+result = predict_fire_risk(
+    30.9,
+    75.85,
+    "2026-12-18",
+)
+```
+
+### Example JSON response
+
+Synthetic/mock weather fixture with the actual saved model; not a live forecast:
+
+```json
+{
+  "status": "success",
+  "prediction_date": "2026-12-18",
+  "latitude": 30.9,
+  "longitude": 75.85,
+  "weather_parameters": {
+    "temperature_max_c": 27.5,
+    "temperature_min_c": 15.0,
+    "rainfall_mm": 0.0,
+    "wind_speed_max_kmh": 8.0,
+    "humidity_mean_pct": 38.0
+  },
+  "fire_risk_probability": 0.48764695282561676,
+  "fire_risk_percentage": 48.76,
+  "fire_detected_prediction": 1,
+  "risk_level": "Elevated",
+  "classification_threshold": 0.45268747679367394,
+  "model_name": "Random Forest Classifier",
+  "weather_source": "Open-Meteo Forecast API (daily data, automatic model selection, Asia/Kolkata timezone)"
+}
+```
+
+The full response also contains an advisory message and limitations.
+
+### Output interpretation
+
+- `fire_risk_probability` is the positive-class model probability, 0–1; `fire_risk_percentage` is that probability × 100, rounded to two decimals.
+- `fire_detected_prediction` is class 0 or 1 using the artifact's saved threshold. `risk_level` is `Lower` for 0 and `Elevated` for 1; these are prototype advisory labels, not validated severity levels.
+- Response also includes the local prediction date, coordinates, weather snapshot/source, model name, threshold, advisory, and limitations.
+
+### Failures, runtime, and limitations
+
+- Invalid coordinates/date raise `ValueError`.
+- `RiskPredictionError` is the runtime base. `UnsupportedPredictionDateError` is for unavailable date coverage; `WeatherServiceError` covers upstream/network/timeout/malformed or missing weather; `ModelArtifactError` covers missing/invalid model metadata or model inference; `ModelCompatibilityError` covers incompatible runtime/model state.
+- Synchronous blocking `urllib` request, 15-second timeout, no retry. Handle outside the async event loop. Open-Meteo requires outbound network, but no API key or service environment variable. The model is lazy-loaded/cached under a lock; no training occurs at import or request time.
+- Requires `ml/risk_model.pkl`, `ml/risk_model_metadata.json`, importable `ml/train.py`, NumPy, pandas, scikit-learn exactly 1.10.0, and joblib. Do not retrain during service startup.
+- The model target is regional satellite fire occurrence, not verified crop-residue fires. Historical ERA5 weather can differ from live forecast weather; performance on held-out geography is weaker. No satellite detection does not prove no fire. Never substitute stale/fabricated weather or prediction on failure.
+
+## 3. `analyze_quality()`
+
+### Purpose and use
+
+Calculate visual pixel measurements and provisional image-suitability warnings for an uploaded JPEG/PNG. It does not classify the crop or residue quality.
+
+### Import and exact signature
+
+```python
+from backend.services.quality_analyzer import analyze_quality
+
+analyze_quality(image_bytes: bytes) -> Dict[str, Any]
+```
+
+### Inputs and validation
+
+| Input | Required | Type / units | Rules |
+|---|---:|---|---|
+| `image_bytes` | Yes | non-empty `bytes` | JPEG or PNG only; at most 10 MiB; valid, decodable 8-bit image; both dimensions at least 64 px; no more than 20,000,000 pixels. Transparent PNG is rejected unless every alpha value is opaque. |
+
+Images are proportionally resized so the longest processed side is at most 1,024 px. If resizing leaves a side below 64 px, analysis is rejected. Backend must enforce upload limits before reading excessively large multipart content into memory.
+
+### Example call
+
+```python
+with open("sample.png", "rb") as image_file:
+    result = analyze_quality(image_file.read())
+```
+
+### Example JSON response
+
+Example from a locally generated synthetic PNG, not agricultural evidence:
+
+```json
+{
+  "status": "visual_metrics_only",
+  "image": {
+    "format": "png",
+    "width_px": 128,
+    "height_px": 128,
+    "processed_width_px": 128,
+    "processed_height_px": 128,
+    "resized": false,
+    "metrics_calculated_on": "decoded uploaded image after safe resizing"
+  },
+  "focus_analysis": {
+    "laplacian_variance": 0.594,
+    "possibly_blurry": true
+  },
+  "exposure_analysis": {
+    "mean_brightness_0_255": 63.5,
+    "dark_region_percentage": 39.062,
+    "clipped_highlight_percentage": 0.0,
+    "status": "within_provisional_range"
+  },
+  "image_suitability": {
+    "status": "review_recommended",
+    "warnings": [
+      "The image may be blurry or lack fine detail; the Laplacian score is below the provisional cutoff.",
+      "A large share of pixels are dark; visual detail may be obscured."
+    ]
+  }
+}
+```
+
+The complete result also includes HSV color histograms, observations, heuristic thresholds, and limitations.
+
+### Output interpretation
+
+- `status` is `visual_metrics_only`; suitability is `review_recommended` or `no_heuristic_warning`.
+- `focus_analysis`, `exposure_analysis`, and `color_analysis` contain measurements of decoded pixels. Hue is OpenCV HSV hue 0–179; hue histogram percentages are relative to pixels with saturation ≥32. Saturation/value bins are `[0–63, 64–127, 128–191, 192–255]`.
+- Thresholds such as Laplacian variance <100, dark value <50, underexposed mean <60, overexposed mean >220, and dark area >30% are provisional suitability heuristics, not agricultural standards.
+
+### Failures, runtime, and limitations
+
+- `InvalidImageError` (`ValueError`) for empty/non-byte, oversized, unsupported, corrupt, invalid-dimension, non-8-bit, transparent, or unsupported-channel images.
+- `ImageAnalysisError` (`RuntimeError`) for missing OpenCV/NumPy or processing failure. Errors are raised, not returned as success-shaped JSON.
+- Requires NumPy and `opencv-python-headless` (`cv2`). Synchronous decode/CPU work; no model, database, external service, or environment configuration. S3 storage/access is separate and pending coordination.
+- Lighting, camera, white balance, background, and viewpoint affect pixel values. The function does not verify crop identity, moisture, mould, contamination, chemical composition, or commercial grade.
+
+## 4. `match_buyers()`
+
+### Purpose and use
+
+Rank eligible purchasing requirements for one farmer listing. Use for recommendation only; it does not reserve stock, create orders, decrease buyer demand, or confirm a transaction.
+
+### Import and exact signature
+
+```python
+from backend.services.buyer_matcher import match_buyers
+
+match_buyers(
+    farmer_listing: Dict[str, Any],
+    buyers: Sequence[Dict[str, Any]],
+    top_k: int = 5,
+) -> List[Dict[str, Any]]
+```
+
+### Inputs and validation
+
+Required `farmer_listing` fields:
+
+| Field | Type / units | Rules |
+|---|---|---|
+| `listing_id` | non-empty `str` or `int` | Boolean rejected. |
+| `crop_type` | `str` | Rice, Wheat, Maize, or Barley, case-insensitive. |
+| `available_quantity_t` | finite `int`/`float`, tonnes | >0; must be farmer-confirmed saleable quantity. |
+| `latitude`, `longitude` | finite `int`/`float`, decimal degrees | Latitude -90..90; longitude -180..180. |
+| `clearance_deadline` | `date` or strict `YYYY-MM-DD` | Date-only; datetime objects rejected. |
+
+Every `buyers` record requires:
+
+| Field | Type / units | Rules |
+|---|---|---|
+| `buyer_id` | non-empty `str` or `int` | Sole buyer identifier in this service; returned unchanged. |
+| `factory_name` | non-empty `str` | Usually joined from owner profile. |
+| `accepted_crop_types` | non-empty `list`/`tuple` of strings | Each supported crop name. |
+| `required_quantity_t` | finite `int`/`float`, tonnes | >0; pass remaining demand. Service does not reduce it. |
+| `latitude`, `longitude` | finite `int`/`float`, decimal degrees | Same coordinate bounds as listing. |
+| `offered_price_per_tonne` | finite `int`/`float`, INR/t | ≥0. |
+| `collection_date` | `date` or strict `YYYY-MM-DD` | Past dates in Asia/Kolkata are ineligible. |
+| `is_active` | `bool` | Actual boolean required. |
+
+`top_k` is a non-negative integer, default 5. Booleans are not accepted as numeric IDs/quantities/coordinates. Convert UUIDs to `str`/`int` IDs and `Decimal` inputs to finite `int`/`float`. Both listing and buyer coordinates are needed for distance scoring.
+
+### Example call
+
+```python
+results = match_buyers(farmer_listing, buyer_requirements, top_k=5)
+```
+
+### Example JSON response
+
+Synthetic listing and buyer requirement; excerpt shows one result from the returned Python list:
+
+```json
+[
+  {
+    "listing_id": "demo-listing-1",
+    "buyer_id": "demo-buyer-A",
+    "factory_name": "Synthetic Mill A",
+    "distance_km": 1.465,
+    "matched_quantity_t": 5.0,
+    "offered_price_per_tonne_inr": 1200.0,
+    "estimated_gross_earnings_inr": 6000.0,
+    "compatibility_scores": {
+      "distance": 1.0,
+      "quantity": 0.5,
+      "offered_price": 1.0
+    },
+    "overall_match_score": 85.0,
+    "collection_date": "2026-12-18",
+    "matching_reasons": [
+      "Accepts the listed crop (Rice).",
+      "Can collect on 2026-12-18, by the 2026-12-28 clearance deadline.",
+      "Can take 5.000 t, which would partially fulfil the farmer's listing.",
+      "Straight-line distance is 1.465 km.",
+      "Offered price is INR 1200.00 per tonne."
+    ]
+  }
+]
+```
+
+### Output interpretation
+
+The function returns a Python `list`, possibly empty. Each item contains `listing_id`, `buyer_id`, `factory_name`, `distance_km`, `matched_quantity_t`, `offered_price_per_tonne_inr`, `estimated_gross_earnings_inr`, `compatibility_scores` (`distance`, `quantity`, `offered_price`), `overall_match_score`, `collection_date`, and `matching_reasons`.
+
+Distance is Haversine straight-line distance (Earth radius 6371.0088 km), not road distance. Eligibility requires an active buyer accepting the crop with collection date today or later and no later than the inclusive clearance deadline. Quantity is `min(listing quantity, buyer demand)`. Compatibility is relative to the eligible buyer set; overall defaults are 40% distance, 30% quantity, 30% offered price. Ties are deterministic. `match_buyers()` does not deduplicate buyer records.
+
+The planned FastAPI endpoint `GET /matches/farmer/{listing_id}` wraps the returned Python list as `{"items": [...]}`. The API-level mapping of `buyer_id` to requirement UUID vs owner-profile UUID remains unresolved. Multiple purchasing requirements for one owner must remain distinguishable; do not silently reuse the owner ID in a way that conflates requirements. See Member 2 for the agreed adapter mapping.
+
+### Failures, runtime, and limitations
+
+- `TypeError` for wrong containers/types; `ValueError` for missing fields, invalid IDs/crop/quantities/coordinates/dates, malformed records, invalid weights, or non-finite calculation.
+- All buyer rows are validated before eligibility filtering; one malformed row fails the call rather than being skipped.
+- Python standard library only; synchronous lightweight CPU work. No model, dataset, network, database, or environment variables.
+- Scores are heuristic and set-relative. Gross earnings exclude transport, handling, taxes, and other costs. No maximum distance cutoff exists; distance is not logistics cost.
+
+## 5. `match_farmers()`
+
+### Purpose and use
+
+Rank eligible farmer listings for a single purchasing requirement. Each listing is scored independently. This is a recommendation, not an inventory reservation or order.
+
+### Import and exact signature
+
+```python
+from backend.services.buyer_matcher import match_farmers
+
+match_farmers(
+    buyer_requirement: Dict[str, Any],
+    farmer_listings: Sequence[Dict[str, Any]],
+    top_k: int = 5,
+) -> List[Dict[str, Any]]
+```
+
+### Inputs and validation
+
+`buyer_requirement` requires:
+
+| Field | Type / units | Rules |
+|---|---|---|
+| `buyer_id` | non-empty `str` or `int` | For the confirmed owner-match adapter, backend passes the purchasing-requirement UUID here. |
+| `accepted_crop_types` | non-empty `list`/`tuple` of strings | Rice, Wheat, Maize, and/or Barley. |
+| `required_quantity_t` | finite `int`/`float`, tonnes | >0. |
+| `latitude`, `longitude` | finite `int`/`float`, decimal degrees | Latitude -90..90; longitude -180..180. |
+| `offered_price_per_tonne` | finite `int`/`float`, INR/t | ≥0; comparison reference, not a hard budget. |
+| `collection_date` | `date` or strict `YYYY-MM-DD` | Past dates in Asia/Kolkata are ineligible. |
+| `is_active` | `bool` | Actual boolean required. |
+
+Every `farmer_listings` record requires `listing_id`, `farmer_id` (non-empty `str`/`int` IDs), `crop_type`, `available_quantity_t` (finite, non-negative tonnes; zero is ineligible), coordinates, `clearance_deadline` (`date` or strict ISO date), `is_active` (`bool`), and `asking_price_per_tonne` (finite non-negative INR/t). Both coordinates are required for distance scoring. `top_k` is a non-negative integer, default 5.
+
+### Example call
+
+```python
+results = match_farmers(buyer_requirement, eligible_farmer_listings, top_k=5)
+```
+
+### Example JSON response
+
+Synthetic purchasing requirement and listings; this is one service result (no API adapter-added identifiers):
+
+```json
+[
+  {
+    "buyer_id": "synthetic-buyer-01",
+    "listing_id": "synthetic-listing-01",
+    "farmer_id": "synthetic-farmer-01",
+    "crop_type": "Rice",
+    "distance_km": 1.465,
+    "matched_quantity_t": 8.0,
+    "demand_fulfillment_percentage": 80.0,
+    "asking_price_per_tonne_inr": 2500.0,
+    "estimated_purchase_value_inr": 20000.0,
+    "compatibility_scores": {
+      "distance": 1.0,
+      "quantity": 0.8,
+      "asking_price": 0.0
+    },
+    "overall_match_score": 64.0,
+    "clearance_deadline": "2026-12-25",
+    "collection_date": "2026-12-20",
+    "matching_reasons": [
+      "Buyer accepts the listed crop (Rice).",
+      "The 2026-12-25 clearance deadline is on or after the 2026-12-20 collection date.",
+      "Can supply 8.000 t, fulfilling 80.00% of the buyer's demand.",
+      "Straight-line distance is 1.465 km.",
+      "Asking price is INR 2500.00/t; the buyer offer reference is INR 2600.00/t.",
+      "Asking price is at or below the buyer's offer reference.",
+      "Estimated purchase value excludes commission and transportation expenses; the asking price is not an agreed price.",
+      "This listing is assessed independently; recommendations do not reserve inventory or guarantee combined fulfillment."
+    ],
+    "price_compatibility": {
+      "buyer_offer_per_tonne_inr": 2600.0,
+      "asking_price_exceeds_offer": false,
+      "difference_per_tonne_inr": -100.0
+    }
+  }
+]
+```
+
+### Output interpretation
+
+The service returns a Python `list`, possibly empty. Each item has `buyer_id`, `listing_id`, `farmer_id`, `crop_type`, `distance_km`, `matched_quantity_t`, `demand_fulfillment_percentage`, `asking_price_per_tonne_inr`, `estimated_purchase_value_inr`, `compatibility_scores`, `overall_match_score`, `clearance_deadline`, `collection_date`, `matching_reasons`, and `price_compatibility`.
+
+The owner route is `GET /matches/owner/{requirement_id}`. `requirement_id` is the separate purchasing-requirement record UUID, not the factory-owner profile UUID. The backend passes it through the service's existing `buyer_id` input, preserves all service fields, and adds `buyer_requirement_id` (the same requirement UUID) and `owner_id` (the separate owner profile UUID) in the API adapter. The planned endpoint response is `{"items": [...]}`. No matching service changes are needed for this mapping.
+
+Eligibility requires an active buyer, valid future/today collection date, active listing, positive supply, accepted crop, and a clearance deadline on/after both today and collection date. Distance and asking-price scores are normalized over eligible listings; quantity fulfillment is `min(demand, supply) / demand`. Weights default to 40% distance, 30% quantity, and 30% asking price. A listing above the buyer offer remains eligible and is flagged. Duplicate identical listing IDs are counted once; conflicting duplicates fail.
+
+### Failures, runtime, and limitations
+
+- `TypeError` for wrong containers/types; `ValueError` for invalid fields/values, malformed records, invalid top_k, or conflicting duplicate listing IDs.
+- Records are validated before eligibility filtering. No eligible listings or inactive/expired buyer returns `[]`.
+- Python standard library only; synchronous lightweight CPU work. No model, dataset, network, database, or environment variables.
+- No stock reservation or guarantee of combined fulfillment. Purchase value excludes commission and transport; asking price is not an agreed transaction price. Match scores are heuristic, not absolute suitability.
+
+## 6. `recommend_dynamic_price()`
+
+### Purpose and use
+
+Suggest a local-market residue price from a target listing and backend-supplied demand/supply snapshot. Use only as advisory input; never automatically overwrite asking price or treat the result as an accepted/agreed price.
+
+### Import and exact signature
+
+```python
+from backend.services.earnings_calculator import recommend_dynamic_price
+
+recommend_dynamic_price(
+    farmer_listing: Dict[str, Any],
+    buyers: Sequence[Dict[str, Any]],
+    farmer_listings: Sequence[Dict[str, Any]],
+    calculation_date: Optional[Union[date, datetime, str]] = None,
+    config: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]
+```
+
+### Inputs and validation
+
+- Target `farmer_listing` requires `listing_id`, `crop_type`, `available_quantity_t` (farmer-confirmed remaining tonnes, non-negative), `clearance_deadline`, `harvest_date`, `storage_condition`, and boolean `is_active`.
+- Each buyer requires `buyer_id`, `accepted_crop_types`, `required_quantity_t` (remaining demand, non-negative tonnes), `offered_price_per_tonne` (non-negative INR/t), `collection_date`, and boolean `is_active`. `buyer_requirement_id` is optional but must appear on every buyer row or none. Optional `expires_on` can mark an offer expired.
+- Each supply listing requires `listing_id`, `crop_type`, `available_quantity_t`, `clearance_deadline`, and `is_active`.
+- Dates accept `date`, `datetime` (aware values converted to Asia/Kolkata; naive values use their date), or strict `YYYY-MM-DD`. Target harvest cannot be in the future or later than its clearance deadline.
+- Buyer and supply records must be scoped by backend to the same local marketplace and relevant period. The service does not access a database, infer geography, or check record freshness.
+- IDs are non-empty strings/integers (booleans rejected); crop and storage values are strings; numeric fields must be finite real numbers (booleans rejected); `is_active` must be a boolean; sequences must be lists/tuples of dictionaries. Supported storage labels are `Dry and covered`, `Partially covered`, and `Open field`.
+- Optional `config` overrides are `storage_ageing_factors`, `demand_ratio_thresholds`, `demand_adjustments`, `age_thresholds_days`, `age_depreciation_rates`, `urgency_thresholds_days`, and `urgency_discounts`; values are checked for length, finiteness, ordering, and permitted ranges. `calculation_date=None` defaults to today in Asia/Kolkata.
+
+### Example call
+
+```python
+result = recommend_dynamic_price(
+    farmer_listing=target_listing,
+    buyers=local_buyer_requirements,
+    farmer_listings=local_supply_snapshot,
+    calculation_date="2030-01-01",
+)
+```
+
+### Example JSON response
+
+Synthetic test-market records; not observed market prices:
+
+```json
+{
+  "status": "available",
+  "crop_type": "Rice",
+  "calculation_date": "2030-01-01",
+  "reference_price_per_tonne_inr": 2550.0,
+  "total_demand_t": 14.0,
+  "total_supply_t": 15.0,
+  "demand_supply_ratio": 0.9333,
+  "market_condition": "Balanced",
+  "residue_age_days": 8,
+  "effective_age_days": 4.0,
+  "storage_condition": "Dry and covered",
+  "storage_ageing_factor": 0.5,
+  "days_until_clearance": 7,
+  "demand_adjustment_percentage": 0.0,
+  "age_storage_depreciation_percentage": 0.0,
+  "urgency_discount_percentage": 5.0,
+  "recommended_price_per_tonne_inr": 2422.5,
+  "farmer_available_quantity_t": 8.0,
+  "potential_gross_earnings_inr": 19380.0,
+  "eligible_buyer_count": 2,
+  "eligible_listing_count": 2,
+  "unavailable_reason": null,
+  "currency": "INR"
+}
+```
+
+### Output interpretation
+
+The complete output also includes `pricing_explanation` and `limitations`. Important fields are `reference_price_per_tonne_inr` (median eligible supplied offer), demand/supply totals and ratio, adjustment percentages, `recommended_price_per_tonne_inr`, eligibility counts, and `unavailable_reason`. Unavailable prices/ratios remain `null`; preserve the reason.
+
+Default demand adjustments by demand/supply ratio are: `<0.5`: -15%; `0.5–<0.8`: -10%; `0.8–1.2`: 0%; `>1.2–2.0`: +10%; `>2.0`: +20%. Price formula:
+
+```text
+median eligible offer
+* (1 + demand adjustment)
+* (1 - age/storage depreciation)
+* (1 - urgency discount)
+```
+
+Storage ageing factors default to dry/covered 0.5, partially covered 1.0, open field 1.5. Effective age depreciation defaults to 0/5/10/15/20% at effective-age bands ≤7/≤15/≤30/≤60/>60 days. Clearance urgency defaults to 10% at ≤3 days, 5% at 4–7 days, 0% after 7 days.
+
+Requirement-level deduplication: if `buyer_requirement_id` is supplied it must be present for every buyer row; identical requirement IDs count once and conflicting duplicates fail. If absent on all rows, records deduplicate by `buyer_id`; mixed presence fails. Multiple requirements belonging to one owner need distinct `buyer_requirement_id` values to remain distinct. The required internal `buyer_id` mapping for pricing remains an adapter question; do not conflate owner and requirement IDs by assumption.
+
+### Failures, runtime, and limitations
+
+- `TypeError`/`ValueError` for wrong containers, missing/invalid inputs, unsupported crops/storage, invalid dates/config, conflicting IDs, mixed requirement-ID presence, or non-finite calculations.
+- Python standard library only; synchronous local calculation. No external market API, model, dataset, database, or environment variables.
+- No eligible offers, inactive/expired target, or no remaining supply returns `status="unavailable"`, null recommendation and explicit reason. It never invents prices.
+- Demand/supply scope and freshness are only as good as backend inputs. Multi-crop requirements count as potentially compatible demand. Storage/age/demand/urgency values are configurable prototype heuristics, not measured shelf life or quality standards. Potential gross earnings exclude costs.
+
+## 7. `calculate_earnings()`
+
+### Purpose and use
+
+Calculate estimated gross and net earnings from a supplied quantity, unit price, and expense values. Use for estimates; omission of expenses means assumed zero, not verified actual expenses.
+
+### Import and exact signature
+
+```python
+from backend.services.earnings_calculator import calculate_earnings
+
+calculate_earnings(
+    quantity_t: float,
+    price_per_tonne_inr: float,
+    transportation_cost_inr: float = 0.0,
+    handling_cost_inr: float = 0.0,
+    other_expenses_inr: float = 0.0,
+) -> Dict[str, Any]
+```
+
+### Inputs and validation
+
+`quantity_t` must be finite and >0 tonnes. Price and each INR expense must be finite and non-negative. Boolean, string, NaN and infinity values are rejected with `ValueError`.
+
+### Example call
+
+```python
+result = calculate_earnings(
+    quantity_t=10,
+    price_per_tonne_inr=2500,
+    transportation_cost_inr=100,
+    handling_cost_inr=50,
+    other_expenses_inr=25,
+)
+```
+
+### Example JSON response
+
+Synthetic calculation; not a transaction:
+
+```json
+{
+  "quantity_t": 10.0,
+  "price_per_tonne_inr": 2500.0,
+  "estimated_gross_earnings_inr": 25000.0,
+  "transportation_cost_inr": 100.0,
+  "handling_cost_inr": 50.0,
+  "other_expenses_inr": 25.0,
+  "estimated_total_expenses_inr": 175.0,
+  "estimated_net_earnings_inr": 24825.0,
+  "currency": "INR"
+}
+```
+
+### Output interpretation
+
+`estimated_gross_earnings_inr = quantity_t * price_per_tonne_inr`; `estimated_total_expenses_inr` is the sum of the three expenses; `estimated_net_earnings_inr = gross - expenses` and can be negative. Monetary fields are rounded to two decimals. All values are estimates until backed by verified transaction records.
+
+### Failures, runtime, and limitations
+
+- Invalid numbers or ranges raise `ValueError`; no error object is returned.
+- Python standard library only; synchronous arithmetic with no model, data, network, database, or environment dependency.
+- This calculation does not determine an agreed price, verify actual costs, or include commissions unless caller includes them in an expense value.
+
+## 8. `calculate_transaction_commission()`
+
+### Purpose and use
+
+Calculate both parties' commissions and reconciled proceeds/payables using an agreed quantity and INR/tonne price. Commission rates default to 2.5% on each side; persist the transaction-specific rates and amounts. Final settlement must use actual delivered quantity and final agreed price.
+
+### Import and exact signature
+
+```python
+from backend.services.earnings_calculator import calculate_transaction_commission
+
+calculate_transaction_commission(
+    quantity_t: float,
+    agreed_price_per_tonne_inr: float,
+    farmer_commission_rate_pct: float = 2.5,
+    buyer_commission_rate_pct: float = 2.5,
+) -> Dict[str, Any]
+```
+
+### Inputs and validation
+
+`quantity_t` must be finite and >0 tonnes; agreed price and both rates finite and non-negative; rates are limited to 0–100 inclusive. Boolean and non-finite inputs are rejected.
+
+### Example call
+
+```python
+result = calculate_transaction_commission(
+    quantity_t=10,
+    agreed_price_per_tonne_inr=2500,
+    farmer_commission_rate_pct=2.5,
+    buyer_commission_rate_pct=2.5,
+)
+```
+
+### Example JSON response
+
+Synthetic arithmetic example; no payment is implied:
+
+```json
+{
+  "quantity_t": 10.0,
+  "agreed_price_per_tonne_inr": 2500.0,
+  "gross_transaction_value_inr": 25000.0,
+  "farmer_commission_rate_pct": 2.5,
+  "buyer_commission_rate_pct": 2.5,
+  "farmer_commission_inr": 625.0,
+  "buyer_commission_inr": 625.0,
+  "farmer_proceeds_before_other_expenses_inr": 24375.0,
+  "buyer_total_payable_inr": 25625.0,
+  "total_platform_commission_inr": 1250.0,
+  "currency": "INR"
+}
+```
+
+### Output interpretation
+
+Gross transaction value is `quantity_t * agreed_price_per_tonne_inr`, rounded to cents first. Each side's amount is `gross * rate / 100`, rounded to two decimals. Farmer proceeds are gross less farmer commission; total platform commission is both commissions; buyer payable is set to farmer proceeds plus total platform commission to preserve reconciliation.
+
+### Failures, runtime, and limitations
+
+- Invalid quantity, price, rates, boolean/non-finite values, or rates outside 0–100 raise `ValueError`.
+- Python standard library only; synchronous arithmetic, no external artifacts, model, network, database, or environment variable.
+- A calculated commission is not evidence that either party paid. Payment records must be persisted separately and verified before collection is reported. Use actual delivered quantity for final settlement; reconcile against original agreed quantity.
+
+## 9. `calculate_impact()`
+
+### Purpose and use
+
+Aggregate completed, delivery-confirmed transaction quantities, economic values, commission and evidenced environmental estimates. Call with verified backend records; the service does not query a database or independently verify evidence provenance.
+
+### Import and exact signature
+
+```python
+from backend.services.impact_calculator import calculate_impact
+
+calculate_impact(
+    completed_transactions: Sequence[Dict[str, Any]],
+    emission_factors_by_crop: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> Dict[str, Any]
+```
+
+### Inputs and validation
+
+Each transaction requires `transaction_id` (non-empty `str`/`int`, booleans rejected), `status` (`completed`, `pending`, `cancelled`, or `rejected`), supported `crop_type`, and actual boolean `delivery_confirmed`. Only `status=="completed"` and `delivery confirmation is True` count. Counted rows also require `completed_at` (`datetime` or ISO-8601 timestamp string containing a time) and finite, non-negative `actual_quantity_delivered_t` in tonnes. Listed/matched/requested/estimated quantity is not substituted.
+
+Optional economic inputs include `actual_price_per_tonne_inr` (or `agreed_price_per_tonne_inr`, finite non-negative INR/t), recorded `actual_expenses_inr` (finite non-negative INR) or all three finite non-negative INR actual expense components, historical `farmer_commission_rate_pct` and `buyer_commission_rate_pct` (finite 0–100%), recorded `farmer_commission_inr` and `buyer_commission_inr` (finite non-negative INR), optional `total_platform_commission_inr` (finite non-negative INR), and `farmer_commission_included_in_actual_expenses` (boolean). Actual and agreed prices must reconcile if both supplied; expense totals must reconcile if aggregate and itemized values are provided. No historical commission rates are inferred from defaults.
+
+Optional `commission_payment_records` are a list/tuple of dictionaries requiring a unique non-empty string/integer `payment_id`, `commission_side` (`farmer`/`buyer`), finite non-negative `amount_inr`, status (`collected`, `paid`, `completed`, `pending`, `failed`, or `cancelled`), and boolean `verified`. Only verified records in `collected`, `paid`, or `completed` status count toward collection. Missing payment records on any counted transaction or any unverified record makes the complete collected-revenue total unavailable.
+
+`emission_factors_by_crop` is optional and maps crop strings to factor dictionaries. Each factor requires a finite non-negative `emission_factor_kg_co2e_per_t` (or `emission_factor_kg_co2e_per_tonne`; if both are provided, they must agree), `verified: true`, non-empty `source`, `version`, `geography`, `mass_basis`, and `applicable_conditions`, plus an evidenced `counterfactual_burning_fraction` in [0,1] with non-empty `counterfactual_source` and `counterfactual_evidence`. Each positive delivered crop transaction must include `delivered_mass_basis` matching the factor's mass basis. The service checks structure and matching basis but cannot establish whether the supplied evidence is true.
+
+### Example call
+
+Synthetic completed delivery with no emission evidence:
+
+```python
+result = calculate_impact(
+    [{
+        "transaction_id": "synthetic-tx-1",
+        "status": "completed",
+        "crop_type": "Rice",
+        "delivery_confirmed": True,
+        "completed_at": "2030-01-15T10:00:00+05:30",
+        "actual_quantity_delivered_t": 2.0,
+    }]
+)
+```
+
+### Example JSON response
+
+Illustrative excerpt from a synthetic delivery with no price, expenses, commission/payment records, or emissions evidence:
+
+```json
+{
+  "completed_transaction_count": 1,
+  "actual_residue_delivered_t": 2.0,
+  "actual_residue_diverted_t": null,
+  "estimated_residue_otherwise_burned_t": null,
+  "estimated_avoided_emissions_kg_co2e": null,
+  "emissions_scope": "estimated_avoided_open_burning_only",
+  "emissions_unavailable_reasons": [
+    "No emission factor was supplied for Rice."
+  ],
+  "economic_impact": {
+    "actual_gross_earnings_inr": null,
+    "known_actual_gross_earnings_subtotal_inr": null,
+    "actual_net_earnings_inr": null,
+    "gross_earnings_complete": false,
+    "net_earnings_complete": false
+  },
+  "commission_impact": {
+    "total_farmer_commission_inr": null,
+    "total_buyer_commission_inr": null,
+    "total_platform_commission_inr": null,
+    "actual_collected_platform_commission_revenue_inr": null
+  }
+}
+```
+
+### Output interpretation
+
+- `actual_residue_delivered_t` uses counted actual delivered quantities. `actual_residue_diverted_t` remains null: delivery alone does not establish that material would otherwise have been burned.
+- `economic_impact.actual_gross_earnings_inr` is complete only with prices for every counted delivery. `actual_net_earnings_inr` is gross earnings minus recorded actual expenses; those expenses may already include farmer commission. A separate commission-adjusted farmer-net field is reported only when expense composition, commission records/rates, and the inclusion boolean are complete. If commission is already in actual expenses, it is not deducted again; if excluded, it is deducted once.
+- Commission output distinguishes calculated, recorded, and actually collected amounts. Missing historical rates/records make totals unavailable; verified payment records are required for actual collection. Identical duplicate payment IDs count once; conflicting IDs fail.
+- Avoided emissions are computed only when all positive-delivery crops have compatible evidence: `quantity * counterfactual_burning_fraction * emission_factor_kg_co2e_per_t`. Missing evidence, mass mismatch, or incomplete crop coverage yields null estimates and explicit reasons. Do not infer avoided burning from delivery alone. Emissions are not net lifecycle emissions.
+- Full response also includes `by_crop`, data coverage, commission/payment coverage, reasons, source metadata, and limitations. Preserve nulls and those reasons in API/agent-facing adapters.
+
+### Failures, runtime, and limitations
+
+- `TypeError`/`ValueError` for malformed container/records, unsupported status/crop, invalid values/timestamps, conflicting duplicate transaction/payment IDs, or reconciliation failures.
+- Python standard library plus relative imports of `calculate_earnings()` and `calculate_transaction_commission()` from `earnings_calculator.py`. Synchronous local calculation; no database, network, model, or external dataset.
+- Economic inputs are trusted caller-supplied values after structural/arithmetic validation; backend must select verified completed-transaction and settlement records. Only payment rows have an explicit `verified` field checked by the service.
+- Do not fabricate emission factors, mass basis, counterfactual fractions, payments, or actual transaction values. Coordinate persistence and retrieval with Member 2.
+
+## Shared integration boundary and ownership
+
+- Service modules return JSON-safe dictionaries/lists or raise Python exceptions; they do not implement FastAPI routes or HTTP error envelopes. Do not turn failures into success-shaped placeholders.
+- No function in this document implements database access, authentication, authorization, order creation, inventory locking, or settlement/payment persistence. Member 2 owns route/database integration and must coordinate those concerns with Member 3 before connecting agents.
+- `GET /matches/farmer/{listing_id}` is planned to return `{"items": match_buyers(...)}`; `match_buyers()` itself returns a Python list.
+- `GET /matches/owner/{requirement_id}` uses the purchasing-requirement UUID through `match_farmers()`'s existing `buyer_id`; API adapter adds separate `buyer_requirement_id` and owner profile `owner_id`. Farmer-side and pricing ID mapping remain unresolved.
+- `POST /quality/analyze` is planned multipart input. `python-multipart` is a backend dependency not included in the ML pins. Backend must enforce upload size before buffering; S3 upload/access and storage policy require coordination with Member 2 and the ML/AWS team.
+- AWS infrastructure/deployment is assigned to the ML/AWS team. S3 interface, bucket/access/retention policy, and backend upload/access integration are still pending coordination.
+- Agent implementation and integration belong exclusively to Member 3. This handoff does not inspect, modify, debug, or define any agent code or agent-specific contract.
+- Do not treat this handoff as evidence of live weather availability, Linux/Docker compatibility, AWS readiness, or full frontend/backend/agent integration.
