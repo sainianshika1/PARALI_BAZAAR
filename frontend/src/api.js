@@ -473,6 +473,132 @@ export const api = {
     save(state);
     return updatedOrder;
   },
+  pickupAction: async (id, action, actor_role, actor_id, extra = {}) => {
+    const payload = {
+      action,
+      actor_role,
+      actor_id,
+      ...extra,
+    };
+
+    if (!demo) {
+      const result = await request(
+        "/orders/" + encodeURIComponent(id) + "/pickup",
+        "PATCH",
+        payload,
+      );
+      const state = getState();
+      let updatedOrder = null;
+      state.orders = state.orders.map((order) => {
+        if (String(order.id) !== String(id)) return order;
+        updatedOrder = {
+          ...order,
+          ...result,
+          id: result?.id ?? order.id,
+        };
+        return updatedOrder;
+      });
+      if (!updatedOrder && result?.id != null) {
+        updatedOrder = { ...result };
+        state.orders.push(updatedOrder);
+      }
+      save(state);
+      return updatedOrder ?? result;
+    }
+
+    // Controlled local demo mirror of PATCH /orders/{id}/pickup
+    const state = getState();
+    let updatedOrder = null;
+    let oneTimeOtp = null;
+    state.orders = state.orders.map((order) => {
+      if (String(order.id) !== String(id)) return order;
+      const pickup = { ...(order.pickup ?? {}) };
+      const now = new Date().toISOString();
+
+      if (action === "inspection_passed") {
+        pickup.stage = "weigh";
+        pickup.inspection_status = "passed";
+        pickup.checklist = extra.checklist ?? pickup.checklist;
+        pickup.inspected_at = now;
+      } else if (action === "inspection_rejected") {
+        pickup.stage = "inspection_rejected";
+        pickup.inspection_status = "rejected";
+        pickup.reject_reason = extra.reason ?? "";
+        pickup.checklist = extra.checklist ?? pickup.checklist;
+        pickup.payout_status = "paused";
+      } else if (action === "secure_funds_demo") {
+        pickup.funds_status = "secured_simulated";
+        pickup.payment_status = "paid_simulated";
+        pickup.payment_method = extra.payment_method ?? "upi";
+        pickup.payment_amount_inr = extra.payment_amount_inr;
+        pickup.payment_ref =
+          "TXN-DEMO-" +
+          String(Date.now()).slice(-6) +
+          Math.floor(10 + Math.random() * 89);
+        pickup.payment_at = now;
+        pickup.recipient_bank_label = extra.recipient_bank_label ?? null;
+      } else if (action === "record_weights") {
+        const empty = Number(extra.empty_weight_t);
+        const loaded = Number(extra.loaded_weight_t);
+        pickup.stage = "weigh";
+        pickup.empty_weight_t = empty;
+        pickup.loaded_weight_t = loaded;
+        pickup.net_weight_t = Number((loaded - empty).toFixed(3));
+        pickup.owner_weight_confirmed = actor_role === "owner";
+        pickup.farmer_weight_confirmed = actor_role === "farmer";
+      } else if (action === "confirm_weight") {
+        if (actor_role === "owner") pickup.owner_weight_confirmed = true;
+        if (actor_role === "farmer") pickup.farmer_weight_confirmed = true;
+        if (pickup.owner_weight_confirmed && pickup.farmer_weight_confirmed) {
+          pickup.stage = "otp";
+          pickup.weight_confirmed_at = now;
+        }
+      } else if (action === "issue_pickup_otp") {
+        oneTimeOtp = String(Math.floor(100000 + Math.random() * 900000));
+        pickup.otp_issued = true;
+        pickup.otp_issued_at = now;
+        pickup.otp_hash_demo = btoa(oneTimeOtp);
+      } else if (action === "verify_pickup_otp") {
+        const entered = String(extra.otp ?? "").trim();
+        if (pickup.otp_hash_demo && btoa(entered) !== pickup.otp_hash_demo) {
+          throw new Error(
+            t("Incorrect pickup OTP. Check with the farmer and try again."),
+          );
+        }
+        pickup.stage = "done";
+        pickup.otp_verified = true;
+        pickup.otp_verified_at = now;
+        pickup.payout_status = "released_simulated";
+        delete pickup.otp_hash_demo;
+        updatedOrder = {
+          ...order,
+          status: "completed",
+          actual_quantity_delivered_t: Number(
+            pickup.net_weight_t ??
+              order.offered_quantity_t ??
+              order.accepted_quantity ??
+              0,
+          ),
+          delivery_confirmed: true,
+          pickup,
+        };
+        return updatedOrder;
+      } else if (action === "report_dispute") {
+        pickup.stage = "disputed";
+        pickup.dispute_reason = extra.reason ?? "";
+        pickup.dispute_by = actor_role;
+        pickup.dispute_at = now;
+        pickup.payout_status = "paused";
+      }
+
+      updatedOrder = { ...order, pickup };
+      return updatedOrder;
+    });
+    save(state);
+    return oneTimeOtp
+      ? { ...updatedOrder, pickup_otp: oneTimeOtp }
+      : updatedOrder;
+  },
   savePickupProgress: (id, patch) => {
     const state = getState();
     let updatedOrder = null;

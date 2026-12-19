@@ -126,6 +126,8 @@ export default function OrderCard({ order, role, actorId, onChange }) {
   );
   const farmerBank = order.farmer_bank ?? null;
 
+  const [issuedOtp, setIssuedOtp] = useState(null);
+
   // Determine current stage
   let stage = "terms";
   if (status === "completed") stage = "done";
@@ -158,10 +160,31 @@ export default function OrderCard({ order, role, actorId, onChange }) {
         : quantity;
   const breakdown = computeBreakdown(settlementQty, price, order);
 
-  function savePickup(patch) {
+  async function runPickup(action, extra = {}) {
+    setBusy(true);
     setError("");
-    api.savePickupProgress(order.id, patch);
-    onChange(order.status);
+    try {
+      const result = await api.pickupAction(
+        order.id,
+        action,
+        role,
+        actorId,
+        extra,
+      );
+      if (action === "issue_pickup_otp") {
+        const otpCode =
+          result?.pickup_otp ?? result?.otp ?? result?.pickup?.pickup_otp ?? null;
+        if (otpCode) setIssuedOtp(String(otpCode));
+      }
+      if (action === "verify_pickup_otp") {
+        setIssuedOtp(null);
+      }
+      onChange(result?.status ?? order.status);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function updateStatus(next, extra = {}) {
@@ -177,17 +200,18 @@ export default function OrderCard({ order, role, actorId, onChange }) {
     }
   }
 
-  function handlePassInspection() {
+  async function handlePassInspection() {
     if (!checks.every(Boolean)) {
       setError(t("Please complete all inspection checklist items before passing."));
       return;
     }
-    savePickup({
-      stage: "weigh",
-      inspection_status: "passed",
-      checklist: checks,
-      funds_status: "secured_simulated",
-      inspected_at: new Date().toISOString(),
+    await runPickup("inspection_passed", { checklist: checks });
+    await runPickup("secure_funds_demo", {
+      payment_method: paymentMethod,
+      payment_amount_inr: breakdown.buyerPayable,
+      recipient_bank_label: farmerBank
+        ? `${farmerBank.bank_name} (${farmerBank.masked_account})`
+        : null,
     });
   }
 
@@ -196,12 +220,9 @@ export default function OrderCard({ order, role, actorId, onChange }) {
       setError(t("Enter a reason before rejecting the material."));
       return;
     }
-    savePickup({
-      stage: "inspection_rejected",
-      inspection_status: "rejected",
-      reject_reason: rejectReason.trim(),
+    runPickup("inspection_rejected", {
+      reason: rejectReason.trim(),
       checklist: checks,
-      payout_status: "paused",
     });
   }
 
@@ -224,58 +245,28 @@ export default function OrderCard({ order, role, actorId, onChange }) {
       );
       return;
     }
-    savePickup({
-      stage: "weigh",
+    runPickup("record_weights", {
       empty_weight_t: empty,
       loaded_weight_t: loaded,
-      net_weight_t: net,
-      owner_weight_confirmed: isOwner ? true : false,
-      farmer_weight_confirmed: isFarmer ? true : false,
     });
   }
 
   function handleConfirmWeight() {
-    const nextOwner = isOwner ? true : Boolean(pickup.owner_weight_confirmed);
-    const nextFarmer = isFarmer ? true : Boolean(pickup.farmer_weight_confirmed);
-    const bothConfirmed = nextOwner && nextFarmer;
-    savePickup({
-      owner_weight_confirmed: nextOwner,
-      farmer_weight_confirmed: nextFarmer,
-      ...(bothConfirmed
-        ? {
-            stage: "otp",
-            pickup_otp: pickup.pickup_otp ?? generatePickupOtp(),
-            weight_confirmed_at: new Date().toISOString(),
-          }
-        : {}),
-    });
+    runPickup("confirm_weight");
   }
 
-  async function handleVerifyPickupOtp(event) {
+  function handleIssuePickupOtp() {
+    runPickup("issue_pickup_otp");
+  }
+
+  function handleVerifyPickupOtp(event) {
     event.preventDefault();
     const entered = otpInput.trim();
     if (!/^\d{6}$/.test(entered)) {
       setError(t("Enter the 6-digit pickup OTP shared by the farmer."));
       return;
     }
-    if (pickup.pickup_otp && entered !== String(pickup.pickup_otp)) {
-      setError(t("Incorrect pickup OTP. Check with the farmer and try again."));
-      return;
-    }
-    const finalWeight = Number(pickup.net_weight_t ?? quantity);
-    api.savePickupProgress(order.id, {
-      stage: "done",
-      otp_verified: true,
-      otp_verified_at: new Date().toISOString(),
-      payout_status: "released_simulated",
-    });
-    await updateStatus("completed", {
-      actual_quantity_delivered_t: finalWeight,
-      verified_quality_notes:
-        pickup.inspection_status === "passed"
-          ? "Pickup inspection passed; truck weight confirmed and OTP verified (demo)."
-          : "Pickup OTP verified (demo).",
-    });
+    runPickup("verify_pickup_otp", { otp: entered });
   }
 
   function handleReportDispute() {
@@ -283,24 +274,18 @@ export default function OrderCard({ order, role, actorId, onChange }) {
       setError(t("Please describe the problem or dispute reason."));
       return;
     }
-    savePickup({
-      stage: "disputed",
-      dispute_reason: disputeReason.trim(),
-      dispute_by: role,
-      dispute_at: new Date().toISOString(),
-      payout_status: "paused",
-    });
+    runPickup("report_dispute", { reason: disputeReason.trim() });
     setShowDisputeBox(false);
   }
 
   function handlePayDemo() {
-    setError("");
-    api.recordDemoPayment(order.id, {
-      method: paymentMethod,
-      amount: breakdown.buyerPayable,
-      recipientBank: farmerBank,
+    runPickup("secure_funds_demo", {
+      payment_method: paymentMethod,
+      payment_amount_inr: breakdown.buyerPayable,
+      recipient_bank_label: farmerBank
+        ? `${farmerBank.bank_name} (${farmerBank.masked_account})`
+        : null,
     });
-    onChange(order.status);
   }
 
   const canDispute =
@@ -495,11 +480,7 @@ export default function OrderCard({ order, role, actorId, onChange }) {
                   type="button"
                   className="button secondary"
                   onClick={() =>
-                    savePickup({
-                      stage: "inspection",
-                      inspection_status: null,
-                      reject_reason: "",
-                    })
+                    runPickup("inspection_passed", { checklist: checks })
                   }
                 >
                   {t("Re-inspect")}
@@ -708,7 +689,27 @@ export default function OrderCard({ order, role, actorId, onChange }) {
           {isFarmer ? (
             <div className="pickup-otp-farmer">
               <small>{t("Your one-time pickup OTP (demo)")}</small>
-              <strong className="pickup-otp-value">{pickup.pickup_otp}</strong>
+              {issuedOtp ? (
+                <strong className="pickup-otp-value">{issuedOtp}</strong>
+              ) : (
+                <p className="muted">
+                  {pickup.otp_issued
+                    ? t(
+                        "OTP already issued. For security it is shown only once; issue a new OTP if needed.",
+                      )
+                    : t("Generate your one-time pickup OTP after loading is finished.")}
+                </p>
+              )}
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busy}
+                onClick={handleIssuePickupOtp}
+              >
+                {issuedOtp || pickup.otp_issued
+                  ? t("Issue new OTP")
+                  : t("Generate pickup OTP")}
+              </button>
               <p className="pickup-otp-warning">
                 {t(
                   "Do not share this OTP until loading and net weight are agreed.",

@@ -264,7 +264,7 @@ export default function FarmerForm({ farmerId, profile, onSave }) {
           crop_type: details.crop_type,
           state: stateValue,
           district: districtValue,
-          land_area_ha: Number((acres * ACRES_TO_HECTARES).toFixed(6)),
+          area_ha: Number((acres * ACRES_TO_HECTARES).toFixed(6)),
         });
         const amount = Number(
           result?.estimates?.generated_residue_t ??
