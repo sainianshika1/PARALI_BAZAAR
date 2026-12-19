@@ -8,7 +8,7 @@ The backend now includes and has API tests for the ML branch's matching, dynamic
 
 - `GET /matches/farmer/{farmer_id}` and `GET /matches/owner/{owner_id}` call `buyer_matcher.py`.
 - `POST /pricing/recommendation` calls `earnings_calculator.py` and returns a suggestion only; it does not change the listing price.
-- `PATCH /orders/{order_id}/status` calculates and saves a 2.5% farmer + 2.5% owner commission snapshot when delivery is completed.
+- `PATCH /orders/{order_id}/pickup` completes an order only after inspection, simulated funds, mutual weight confirmation, and pickup OTP verification; it saves the existing 2.5% farmer + 2.5% owner commission snapshot. No real payment is processed.
 - `GET /impact` calls `impact_calculator.py`, using confirmed actual deliveries and keeping calculated commissions separate from verified payments.
 - `data/crop_yield.csv` and `data/crop_coefficients.csv` are included for location selectors and future residue-estimator work.
 

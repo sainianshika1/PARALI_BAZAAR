@@ -116,6 +116,99 @@ def make_offer(
     return response.json()
 
 
+def accept_offer(offer: dict, farmer_id: str) -> httpx.Response:
+    return request(
+        "PATCH",
+        f"/orders/{offer['id']}/status",
+        {
+            "status": "accepted",
+            "actor_role": "farmer",
+            "actor_id": farmer_id,
+        },
+    )
+
+
+def pickup_action(
+    order_id: str,
+    actor_role: str,
+    actor_id: str,
+    action: str,
+    **fields: object,
+) -> httpx.Response:
+    return request(
+        "PATCH",
+        f"/orders/{order_id}/pickup",
+        {
+            "action": action,
+            "actor_role": actor_role,
+            "actor_id": actor_id,
+            **fields,
+        },
+    )
+
+
+def complete_pickup(
+    order_id: str,
+    farmer_id: str,
+    owner_id: str,
+    net_weight_t: float,
+) -> httpx.Response:
+    inspection = pickup_action(
+        order_id,
+        "owner",
+        owner_id,
+        "inspection_passed",
+        checklist=[True, True, True, True],
+    )
+    assert inspection.status_code == 200
+    funds = pickup_action(
+        order_id,
+        "owner",
+        owner_id,
+        "secure_funds_demo",
+        payment_method="upi",
+    )
+    assert funds.status_code == 200
+    weights = pickup_action(
+        order_id,
+        "owner",
+        owner_id,
+        "record_weights",
+        empty_weight_t=10,
+        loaded_weight_t=10 + net_weight_t,
+    )
+    assert weights.status_code == 200
+    owner_confirmation = pickup_action(
+        order_id,
+        "owner",
+        owner_id,
+        "confirm_weight",
+    )
+    assert owner_confirmation.status_code == 200
+    farmer_confirmation = pickup_action(
+        order_id,
+        "farmer",
+        farmer_id,
+        "confirm_weight",
+    )
+    assert farmer_confirmation.status_code == 200
+    issued_otp = pickup_action(
+        order_id,
+        "farmer",
+        farmer_id,
+        "issue_pickup_otp",
+    )
+    assert issued_otp.status_code == 200
+    pickup_otp = issued_otp.json()["pickup"]["pickup_otp"]
+    return pickup_action(
+        order_id,
+        "owner",
+        owner_id,
+        "verify_pickup_otp",
+        otp=pickup_otp,
+    )
+
+
 def test_create_and_read_farmer() -> None:
     farmer = make_farmer()
 
@@ -240,7 +333,7 @@ def test_demo_otp_is_disabled_in_production(monkeypatch) -> None:
     assert response.status_code == 503
 
 
-def test_order_offer_acceptance_reserves_quantity_and_owner_completes_delivery() -> None:
+def test_order_offer_acceptance_reserves_quantity_until_pickup_is_verified() -> None:
     farmer = make_farmer()
     owner = make_owner()
     listing = make_listing(farmer["id"], quantity=8)
@@ -287,21 +380,28 @@ def test_order_offer_acceptance_reserves_quantity_and_owner_completes_delivery()
     )
     assert overbooked.status_code == 409
 
-    completed = request(
-        "PATCH",
-        f"/orders/{first_offer['id']}/status",
-        {
-            "status": "completed",
-            "actor_role": "owner",
-            "actor_id": owner["id"],
-            "actual_quantity_delivered_t": 5.5,
-            "verified_quality_notes": "Verified at collection.",
-        },
+    completed = complete_pickup(
+        first_offer["id"],
+        farmer["id"],
+        owner["id"],
+        net_weight_t=5.5,
     )
     assert completed.status_code == 200
     assert completed.json()["status"] == "completed"
     assert completed.json()["actual_quantity_delivered_t"] == 5.5
     assert completed.json()["delivery_confirmed"] is True
+    assert completed.json()["pickup"]["stage"] == "done"
+    assert completed.json()["pickup"]["payout_status"] == "released_simulated"
+    assert {
+        "inspection_passed",
+        "secure_funds_demo",
+        "record_weights",
+        "confirm_weight",
+        "issue_pickup_otp",
+        "verify_pickup_otp",
+    }.issubset(
+        {event["action"] for event in completed.json()["pickup_events"]}
+    )
     settlement = completed.json()["settlement"]
     assert settlement["agreed_price_per_tonne_inr"] == 1750
     assert settlement["gross_transaction_value_inr"] == 9625
@@ -379,15 +479,11 @@ def test_short_delivery_reopens_remaining_listing_and_requirement() -> None:
     assert accepted.status_code == 200
     assert accepted.json()["status"] == "accepted"
 
-    completed = request(
-        "PATCH",
-        f"/orders/{offer['id']}/status",
-        {
-            "status": "completed",
-            "actor_role": "owner",
-            "actor_id": owner["id"],
-            "actual_quantity_delivered_t": 5,
-        },
+    completed = complete_pickup(
+        offer["id"],
+        farmer["id"],
+        owner["id"],
+        net_weight_t=5,
     )
     assert completed.status_code == 200
 
@@ -399,7 +495,7 @@ def test_short_delivery_reopens_remaining_listing_and_requirement() -> None:
     assert follow_up_offer["status"] == "offered"
 
 
-def test_order_cannot_complete_above_accepted_quantity() -> None:
+def test_order_cannot_be_completed_through_status_endpoint() -> None:
     farmer = make_farmer()
     owner = make_owner()
     listing = make_listing(farmer["id"])
@@ -417,7 +513,7 @@ def test_order_cannot_complete_above_accepted_quantity() -> None:
     )
     assert accepted.status_code == 200
 
-    excess = request(
+    bypass = request(
         "PATCH",
         f"/orders/{offer['id']}/status",
         {
@@ -427,13 +523,13 @@ def test_order_cannot_complete_above_accepted_quantity() -> None:
             "actual_quantity_delivered_t": 4,
         },
     )
-    assert excess.status_code == 422
+    assert bypass.status_code == 409
 
     unchanged = request("GET", f"/orders/{offer['id']}")
     assert unchanged.json()["status"] == "accepted"
 
 
-def test_order_cannot_complete_with_zero_delivered_quantity() -> None:
+def test_pickup_rejects_net_weight_above_agreed_quantity() -> None:
     farmer = make_farmer()
     owner = make_owner()
     listing = make_listing(farmer["id"])
@@ -451,17 +547,190 @@ def test_order_cannot_complete_with_zero_delivered_quantity() -> None:
     )
     assert accepted.status_code == 200
 
-    zero_delivery = request(
-        "PATCH",
-        f"/orders/{offer['id']}/status",
-        {
-            "status": "completed",
-            "actor_role": "owner",
-            "actor_id": owner["id"],
-            "actual_quantity_delivered_t": 0,
-        },
+    inspection = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "inspection_passed",
+        checklist=[True, True, True, True],
     )
-    assert zero_delivery.status_code == 422
+    assert inspection.status_code == 200
+    funds = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "secure_funds_demo",
+        payment_method="upi",
+    )
+    assert funds.status_code == 200
+    excess = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "record_weights",
+        empty_weight_t=10,
+        loaded_weight_t=14,
+    )
+    assert excess.status_code == 422
+
+
+def test_pickup_requires_simulated_payment_and_all_checklist_items() -> None:
+    farmer = make_farmer()
+    owner = make_owner()
+    listing = make_listing(farmer["id"])
+    requirement = make_requirement(owner["id"])
+    offer = make_offer(owner["id"], listing["id"], requirement["id"], 3)
+    accepted = accept_offer(offer, farmer["id"])
+    assert accepted.status_code == 200
+
+    incomplete_inspection = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "inspection_passed",
+        checklist=[True, True, False, True],
+    )
+    assert incomplete_inspection.status_code == 422
+
+    passed_inspection = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "inspection_passed",
+        checklist=[True, True, True, True],
+    )
+    assert passed_inspection.status_code == 200
+    before_payment = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "record_weights",
+        empty_weight_t=10,
+        loaded_weight_t=12,
+    )
+    assert before_payment.status_code == 409
+
+
+def test_rejected_pickup_inspection_releases_reserved_inventory() -> None:
+    farmer = make_farmer()
+    owner = make_owner()
+    listing = make_listing(farmer["id"], quantity=3)
+    requirement = make_requirement(owner["id"], quantity=3)
+    offer = make_offer(owner["id"], listing["id"], requirement["id"], 3)
+    accepted = accept_offer(offer, farmer["id"])
+    assert accepted.status_code == 200
+
+    rejected = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "inspection_rejected",
+        checklist=[True, False, True, True],
+        reason="Material did not meet the agreed quality.",
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == "cancelled"
+    assert rejected.json()["pickup"]["stage"] == "inspection_rejected"
+
+    follow_up_offer = make_offer(owner["id"], listing["id"], requirement["id"], 3)
+    assert follow_up_offer["status"] == "offered"
+
+
+def test_pickup_otp_is_hidden_from_buyer_and_disputes_pause_payout() -> None:
+    farmer = make_farmer()
+    owner = make_owner()
+    listing = make_listing(farmer["id"])
+    requirement = make_requirement(owner["id"])
+    offer = make_offer(owner["id"], listing["id"], requirement["id"], 3)
+    accepted = accept_offer(offer, farmer["id"])
+    assert accepted.status_code == 200
+
+    inspection = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "inspection_passed",
+        checklist=[True, True, True, True],
+    )
+    assert inspection.status_code == 200
+    funds = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "secure_funds_demo",
+        payment_method="upi",
+    )
+    assert funds.status_code == 200
+    weights = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "record_weights",
+        empty_weight_t=10,
+        loaded_weight_t=12,
+    )
+    assert weights.status_code == 200
+    owner_confirmation = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "confirm_weight",
+    )
+    assert owner_confirmation.status_code == 200
+    farmer_confirmation = pickup_action(
+        offer["id"],
+        "farmer",
+        farmer["id"],
+        "confirm_weight",
+    )
+    assert farmer_confirmation.status_code == 200
+    issued_otp = pickup_action(
+        offer["id"],
+        "farmer",
+        farmer["id"],
+        "issue_pickup_otp",
+    )
+    assert issued_otp.status_code == 200
+    pickup_otp = issued_otp.json()["pickup"]["pickup_otp"]
+    assert len(pickup_otp) == 6
+
+    buyer_order = request("GET", f"/orders/{offer['id']}")
+    farmer_orders = request("GET", f"/orders?farmer_id={farmer['id']}")
+    owner_orders = request("GET", f"/orders?owner_id={owner['id']}")
+    assert "pickup_otp" not in buyer_order.json()["pickup"]
+    assert "pickup_otp" not in farmer_orders.json()["items"][0]["pickup"]
+    assert "pickup_otp" not in owner_orders.json()["items"][0]["pickup"]
+    assert issued_otp.json()["pickup"]["pickup_otp"] == pickup_otp
+
+    wrong_otp = "000000" if pickup_otp != "000000" else "000001"
+    rejected_otp = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "verify_pickup_otp",
+        otp=wrong_otp,
+    )
+    assert rejected_otp.status_code == 400
+    still_accepted = request("GET", f"/orders/{offer['id']}")
+    assert still_accepted.json()["status"] == "accepted"
+
+    disputed = pickup_action(
+        offer["id"],
+        "farmer",
+        farmer["id"],
+        "report_dispute",
+        reason="Truck loading dispute",
+    )
+    assert disputed.status_code == 200
+    assert disputed.json()["pickup"]["payout_status"] == "paused"
+    verify_after_dispute = pickup_action(
+        offer["id"],
+        "owner",
+        owner["id"],
+        "verify_pickup_otp",
+        otp=pickup_otp,
+    )
+    assert verify_after_dispute.status_code == 409
 
 
 def test_matches_respect_reserved_quantities_and_return_requirement_ids() -> None:
@@ -628,15 +897,11 @@ def test_impact_counts_completed_delivered_quantity_and_calculated_commissions()
     )
     assert accepted.status_code == 200
 
-    completed = request(
-        "PATCH",
-        f"/orders/{offer['id']}/status",
-        {
-            "status": "completed",
-            "actor_role": "owner",
-            "actor_id": owner["id"],
-            "actual_quantity_delivered_t": 5.5,
-        },
+    completed = complete_pickup(
+        offer["id"],
+        farmer["id"],
+        owner["id"],
+        net_weight_t=5.5,
     )
     assert completed.status_code == 200
 
@@ -727,5 +992,7 @@ def test_application_startup_creates_marketplace_tables() -> None:
         "residue_listings",
         "buyer_requirements",
         "orders",
+        "order_pickups",
+        "order_pickup_events",
         "order_settlements",
     }.issubset(tables)

@@ -13,6 +13,7 @@ This document describes the current MVP backend endpoints. It is not a productio
 - Coordinates are optional, but latitude and longitude must be sent together.
 - Buyer quality requirements are stored for manual checking; matching does not evaluate them.
 - Order states are `offered`, `accepted`, `rejected`, `cancelled`, and `completed`.
+- Payment and payout statuses in the pickup flow are simulation labels only; no money moves.
 
 ## Profiles and demo sign-in
 
@@ -121,20 +122,73 @@ Returns `{"items": [...]}` for exactly one farmer or owner. Supplying neither or
 
 Returns one order or `404`.
 
+### `PATCH /orders/{order_id}/pickup`
+
+Use this endpoint for the pickup transaction. Every request includes `actor_role`
+and `actor_id`; these are demo checks, not secure authorization. The response
+includes the order, current `pickup` state, and an append-only `pickup_events`
+timeline.
+
+The order must already be `accepted`. Actions move through these steps:
+
+1. Buyer submits an inspection checklist. All four items must be `true`.
+2. Buyer records simulated funds after the inspection:
+
+   ```json
+   {
+     "action": "secure_funds_demo",
+     "actor_role": "owner",
+     "actor_id": "UUID",
+     "payment_method": "upi"
+   }
+   ```
+
+   This marks `funds_status` as `secured_simulated` and `payment_status` as
+   `paid_simulated`. It is only a demo record; there is no bank/provider call.
+   The amount is calculated by the server from the agreed quantity and price,
+   including the existing 2.5% buyer commission.
+3. Either party records `empty_weight_t` and `loaded_weight_t`. Net weight is
+   calculated by the backend, must be positive, and cannot exceed the agreed
+   quantity. The actor who records it confirms first; the other party must also
+   confirm using `{"action":"confirm_weight", ...}`.
+4. Once both confirm, the farmer requests an OTP with
+   `{"action":"issue_pickup_otp", ...}`. The server creates a random six-digit
+   code that expires after 30 minutes and returns it only in that response.
+   The code is stored as a hash, is not returned in order reads, and must not
+   be exposed to the buyer. If it expires, the farmer can request a replacement.
+5. Buyer verifies the OTP with `{"action":"verify_pickup_otp", ...,
+   "otp":"123456"}`. Successful verification completes the order, records the
+   actual net weight and settlement, and marks payout `released_simulated`.
+   Incorrect OTPs are limited to five attempts. A farmer can issue a replacement
+
+Inspection actions use `action: "inspection_passed"` or
+`"inspection_rejected"` and include the four-item `checklist`; rejection also
+requires a `reason`. A rejected inspection cancels the accepted order and
+releases its reserved supply and demand. Either party can report a dispute using
+`{"action":"report_dispute", ...,"reason":"..."}`. A dispute pauses the
+simulated payout and blocks completion.
+
+The `pickup` object follows the frontend's existing fields, including
+`stage`, `inspection_status`, `checklist`, `funds_status`, `payment_status`,
+truck weights, confirmation flags, dispute fields, and payout status. The
+one-time `pickup_otp` is present only in the farmer's successful
+`issue_pickup_otp` response; it is hashed at rest and omitted from all reads.
+`pickup_events` records each accepted action.
+
 ### `PATCH /orders/{order_id}/status`
 
 All status changes need `status`, `actor_role`, and `actor_id`. These actor fields are demo checks only, not secure authentication.
 
 - Farmer accepts or rejects an `offered` order.
 - Owner may cancel an unanswered `offered` order.
-- Owner completes an `accepted` order by supplying `actual_quantity_delivered_t`. The delivered amount may be lower than agreed, but cannot exceed it; excess needs an agreed amendment first.
+- Direct completion of an accepted order is disabled; it returns `409`. Complete through the pickup OTP workflow instead.
 - Invalid transitions return `409`; a wrong actor returns `403`.
 
 Acceptance rechecks available farmer supply and buyer demand in a database transaction. An accepted order reserves its agreed quantity. A completed order counts only the actual delivered amount; if delivery is short, the unused quantity is made available again. `delivery_confirmed` is set when the owner completes the order.
 
 The response includes the explicit fields `offered_quantity_t`, `accepted_quantity_t`, and `actual_quantity_delivered_t`. It also includes the legacy `accepted_quantity` and `offered_price` aliases for the current frontend.
 
-Completing an order calculates a settlement from actual delivered tonnes multiplied by the accepted offer price. The saved settlement applies 2.5% commission to the farmer and 2.5% to the owner, rounded to INR cents. It is returned as `settlement` in the order response. These are calculated amounts only; they do not mean a payment was made or verified.
+Completing an order after OTP verification calculates a settlement from actual delivered tonnes multiplied by the accepted offer price. The saved settlement applies 2.5% commission to the farmer and 2.5% to the owner, rounded to INR cents. It is returned as `settlement` in the order response. These are calculated amounts only; the simulated payout does not mean a payment was made or verified.
 
 ## Matching, price, and impact
 
@@ -163,11 +217,11 @@ Returns an impact summary based on completed orders with confirmed delivery and 
 ## Not connected yet
 
 - Secure login/session tokens and authorization.
+- Real payment-provider integration and trusted verification/persistence of payment records.
 - ML residue estimation and fire-risk services.
 - Image analysis and S3 photo upload, access control, and deletion.
 - Buyer quality checking beyond the saved manual notes.
 - Order amendments for quantities above the accepted amount.
-- Payment-provider integration and trusted verification/persistence of payment records.
 - Agent recommendations.
 
 Tables are currently created from SQLAlchemy metadata at application startup. `create_all()` does not migrate existing databases; use migrations before evolving a deployed schema.

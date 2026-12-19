@@ -204,6 +204,50 @@ class OrderStatusUpdate(APIModel):
         return self
 
 
+class OrderPickupAction(APIModel):
+    action: Literal[
+        "inspection_passed",
+        "inspection_rejected",
+        "secure_funds_demo",
+        "record_weights",
+        "confirm_weight",
+        "issue_pickup_otp",
+        "verify_pickup_otp",
+        "report_dispute",
+    ]
+    actor_role: Literal["farmer", "owner"]
+    actor_id: UUID
+    checklist: list[bool] | None = Field(
+        default=None,
+        min_length=4,
+        max_length=4,
+    )
+    reason: str | None = Field(default=None, min_length=1, max_length=500)
+    payment_method: Literal["upi", "bank_transfer", "escrow_wallet"] | None = None
+    empty_weight_t: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    loaded_weight_t: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    otp: str | None = Field(default=None, pattern=r"^\d{6}$")
+
+    @model_validator(mode="after")
+    def validate_action_fields(self) -> "OrderPickupAction":
+        if self.action in {"inspection_passed", "inspection_rejected"}:
+            if self.checklist is None:
+                raise ValueError("checklist is required for an inspection action.")
+        if self.action == "inspection_rejected" and not self.reason:
+            raise ValueError("reason is required when rejecting an inspection.")
+        if self.action == "secure_funds_demo" and self.payment_method is None:
+            raise ValueError("payment_method is required to record demo funds.")
+        if self.action == "record_weights" and (
+            self.empty_weight_t is None or self.loaded_weight_t is None
+        ):
+            raise ValueError("Both empty and loaded truck weights are required.")
+        if self.action == "verify_pickup_otp" and self.otp is None:
+            raise ValueError("A six-digit pickup OTP is required.")
+        if self.action == "report_dispute" and not self.reason:
+            raise ValueError("reason is required when reporting a dispute.")
+        return self
+
+
 class OrderSettlementRead(APIModel):
     agreed_price_per_tonne_inr: float
     gross_transaction_value_inr: float
@@ -216,6 +260,14 @@ class OrderSettlementRead(APIModel):
     total_platform_commission_inr: float
     currency: Literal["INR"]
     calculated_at: datetime
+
+
+class OrderPickupEventRead(APIModel):
+    action: str
+    actor_role: Literal["farmer", "owner"]
+    actor_id: UUID
+    details: dict[str, Any]
+    created_at: datetime
 
 
 class OrderRead(APIModel):
@@ -239,6 +291,8 @@ class OrderRead(APIModel):
     updated_at: datetime
     accepted_quantity: float
     offered_price: float
+    pickup: dict[str, Any] | None = None
+    pickup_events: list[OrderPickupEventRead] = Field(default_factory=list)
     settlement: OrderSettlementRead | None = None
 
 

@@ -4,9 +4,9 @@ This note summarizes the current frontend/backend contract and lists integration
 
 ## Current status
 
-The backend contract is implemented for profiles, listings, requirements, offers/orders, location selectors, matching, pricing recommendations, and delivery impact. See `BACKEND_API_CONTRACT.md` for exact current payloads.
+The backend contract is implemented for profiles, listings, requirements, offers/orders, location selectors, matching, pricing recommendations, delivery impact, and the demo pickup transaction. See `BACKEND_API_CONTRACT.md` for exact current payloads.
 
-The frontend still needs to connect or verify these contracts. Agent recommendations, secure sessions, and S3 upload are not implemented on the backend yet.
+The frontend transaction UI still needs to connect its local progress state to the pickup API below. Agent recommendations, secure sessions, and S3 upload are not implemented on the backend yet.
 
 ## 1. Farmer profile and location
 
@@ -100,21 +100,36 @@ The frontend calls or expects these paths; the status column shows backend avail
 | Create offer | `POST /orders` | Available |
 | Update order status | `PATCH /orders/{id}/status` | Available |
 | List orders | `GET /orders?farmer_id=...` or `GET /orders?owner_id=...` | Available |
+| Inspection, simulated payment, truck weights, confirmations, OTP, dispute | `PATCH /orders/{id}/pickup` | Available |
 | Get impact / recommendation | `GET /impact`, `POST /agent/recommend` | Impact available; agent pending |
 
 List routes return `{"items": [...]}`. Match route IDs are farmer/owner profile UUIDs; matches aggregate per listing/requirement and return HTTP 200 with an empty `items` list when none qualify. Use `buyer_requirement_id` for each purchasing requirement and `owner_id` for the owner profile. Price requests use `listing_id`, not `land_area_ha`. Demo impact should use `actual_quantity_delivered_t` from completed orders rather than accepted quantity.
 
 These APIs currently have no authenticated session or authorization. Treat `actor_role`/`actor_id` as demo-only and do not send real user data until auth is integrated. Handled errors use FastAPI's `{"detail": ...}` response shape.
 
-## 6. Offers and order statuses
+## 6. Offers, pickup transaction, and remaining frontend wiring
 
-The backend creates new offers with status `offered`; `pending` is not a stored status. Only a farmer can accept/reject an offer, an owner can cancel an unanswered offer, and an owner completes an accepted order with the actual delivered quantity.
+The backend creates new offers with status `offered`; `pending` is not a stored status. Only a farmer can accept/reject an offer and an owner can cancel an unanswered offer.
 
 ```text
-offered -> accepted -> completed
+offered -> accepted -> inspection -> simulated funds -> weights -> dual confirmation -> OTP -> completed
 offered -> rejected
 offered -> cancelled
+accepted -> disputed (simulated payout paused)
 ```
+
+The latest `ANSHIKA` transaction UI stores checklist, payment, weight, OTP, and dispute progress in browser local storage. Its `savePickupProgress` does not persist to the backend; the final completion call still uses the old status route. Replace those local-only writes and direct completion with `PATCH /orders/{id}/pickup`, sending one action at a time:
+
+- `inspection_passed` / `inspection_rejected`
+- `secure_funds_demo`
+- `record_weights`
+- `confirm_weight`
+- `verify_pickup_otp`
+- `report_dispute`
+
+Send `actor_role` and `actor_id` with each action. After each response, use the returned `pickup` state and `pickup_events` as the source of truth. After both parties confirm weight, the farmer must call `issue_pickup_otp`; display the code from that response and keep it out of buyer-facing UI. The code is returned once and hashed at rest; order reads never include it. If it expires, the farmer can issue a replacement. `PATCH /orders/{id}/status` can no longer complete an order; it returns `409` for `status: "completed"`.
+
+The backend-generated payment reference, amount, and payout are labelled `*_simulated`; no funds move. Do not send or store full bank account numbers through the backend for this demo. The current bank-account card only shows a demo link and should not be treated as verified payout routing.
 
 ## 7. Photo upload and quality response
 
