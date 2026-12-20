@@ -726,11 +726,24 @@ export const api = {
     if (!uploadResponse.ok) {
       throw new Error(t("Could not upload the photo to storage."));
     }
-    return request(
+    const updated = await request(
       "/farmers/residue/" + encodeURIComponent(listingId) + "/image",
       "PATCH",
       { object_key: presign.object_key },
     );
+    const savedKey = updated?.image_reference ?? presign.object_key;
+    try {
+      const current = getState();
+      const residues = (current.residues || []).map((item) =>
+        String(item.id) === String(listingId)
+          ? { ...item, image_reference: savedKey }
+          : item,
+      );
+      save({ ...current, residues });
+    } catch {
+      // ignore local cache update errors
+    }
+    return updated;
   },
   impact: async () => {
     if (!demo) return request("/impact");

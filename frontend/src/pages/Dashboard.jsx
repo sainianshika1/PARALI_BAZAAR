@@ -473,6 +473,35 @@ export default function Dashboard({ role }) {
     setNotice(message);
     setVersion((value) => value + 1);
   }
+  useEffect(() => {
+    if (demo || !farmer || !profileId) return undefined;
+    let active = true;
+    fetch(
+      `${import.meta.env.VITE_API_URL.trim().replace(/\/+$/, "")}/farmers/${encodeURIComponent(profileId)}/residue`,
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !Array.isArray(data?.items)) return;
+        const byId = new Map(
+          data.items.map((row) => [String(row.id), row]),
+        );
+        setState((prev) => {
+          const merged = (prev.residues || []).map((item) => {
+            const remote = byId.get(String(item.id));
+            if (remote?.image_reference && item.image_reference !== remote.image_reference) {
+              return { ...item, image_reference: remote.image_reference };
+            }
+            return item;
+          });
+          return { ...prev, residues: merged };
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [farmer, profileId, version]);
+
   async function recommend() {
     setTipBusy(true);
     setTipError("");
