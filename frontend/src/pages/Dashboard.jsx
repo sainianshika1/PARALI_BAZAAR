@@ -975,10 +975,26 @@ export default function Dashboard({ role }) {
                         </div>
                         {farmer ? (
                           <>
+                            {(item.district || item.state) && (
+                              <p className="location">
+                                <MapPin size={14} />
+                                {[item.district, item.state]
+                                  .filter(Boolean)
+                                  .map((part) => t(part))
+                                  .join(", ")}
+                              </p>
+                            )}
                             <p>
                               {t("Harvested")} {item.harvest_date} {t("·")}{" "}
                               {t(item.storage_conditions)}
                             </p>
+                            {(item.land_area_ha ?? item.area_ha) != null && (
+                              <p>
+                                {t("Land area:")}{" "}
+                                {number(item.land_area_ha ?? item.area_ha)}{" "}
+                                {t("ha")}
+                              </p>
+                            )}
                             {item.asking_price_per_tonne_inr != null && (
                               <p>
                                 {t("Asking price:")}{" "}

@@ -2,6 +2,7 @@ import { t } from "../locale";
 import { Building2, MapPin, Wheat } from "lucide-react";
 import { money, number } from "../api";
 import { cropLabel } from "./FarmerForm";
+import ResidueImage from "./ResidueImage";
 
 export default function BuyerCard({ item, role, children }) {
   const farmer = role === "farmer";
@@ -85,6 +86,13 @@ export default function BuyerCard({ item, role, children }) {
         </p>
       )}
 
+      {!farmer && item.image_reference && (
+        <ResidueImage
+          listingId={item.listing_id ?? item.residue_id ?? item.id}
+          objectKey={item.image_reference}
+          alt={cropLabel(item.crop_type)}
+        />
+      )}
       {item.quality_requirements && <p>{t(item.quality_requirements)}</p>}
       {deadline && (
         <p>
