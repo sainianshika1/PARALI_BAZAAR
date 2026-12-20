@@ -6,7 +6,7 @@ import logging
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -14,6 +14,7 @@ from backend.services.quality_analyzer import MAX_IMAGE_BYTES
 from backend.services.s3_service import (
     S3ConfigurationError,
     S3ServiceError,
+    generate_presigned_download,
     generate_presigned_upload,
 )
 
@@ -55,4 +56,35 @@ async def create_presigned_upload(payload: PresignUploadRequest) -> dict[str, An
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Could not prepare image upload.",
+        ) from error
+
+
+@router.get("/uploads/download")
+async def create_presigned_download(
+    listing_id: UUID = Query(...),
+    object_key: str = Query(..., min_length=1, max_length=512),
+) -> dict[str, Any]:
+    """Generate a short-lived presigned GET URL to display a private S3 listing image."""
+    try:
+        return await run_in_threadpool(
+            generate_presigned_download,
+            str(listing_id),
+            object_key,
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(error),
+        ) from error
+    except S3ConfigurationError as error:
+        logger.exception("S3 download service is not configured.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Image download service is temporarily unavailable.",
+        ) from error
+    except S3ServiceError as error:
+        logger.exception("Failed to generate presigned S3 download URL.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not load listing image.",
         ) from error

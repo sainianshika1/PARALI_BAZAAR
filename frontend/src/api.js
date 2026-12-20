@@ -694,6 +694,19 @@ export const api = {
                 ),
         }
       : request("/agent/recommend", "POST", data),
+  presignUpload: ({ listing_id, content_type, file_size_bytes }) =>
+    request("/uploads/presign", "POST", {
+      listing_id,
+      content_type,
+      file_size_bytes,
+    }),
+  imageDownloadUrl: (listingId, objectKey) => {
+    const query = new URLSearchParams({
+      listing_id: String(listingId),
+      object_key: String(objectKey),
+    });
+    return request("/uploads/download?" + query.toString());
+  },
   impact: async () => {
     if (!demo) return request("/impact");
     const { orders, residues } = getState();

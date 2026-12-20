@@ -22,6 +22,7 @@ import FarmerForm, {
 import OwnerForm from "../components/OwnerForm";
 import BuyerCard from "../components/BuyerCard";
 import QualityCard from "../components/QualityCard";
+import ResidueImage from "../components/ResidueImage";
 import RiskCard from "../components/RiskCard";
 import OrderCard from "../components/OrderCard";
 import ImpactCard from "../components/ImpactCard";
@@ -998,6 +999,13 @@ export default function Dashboard({ role }) {
                               <p>
                                 {t("Clear by")} {item.field_clearing_deadline}
                               </p>
+                            )}
+                            {item.image_reference && (
+                              <ResidueImage
+                                listingId={item.id}
+                                objectKey={item.image_reference}
+                                alt={cropLabel(item.crop_type)}
+                              />
                             )}
                             {(item.quality_report || item.risk) && (
                               <details>

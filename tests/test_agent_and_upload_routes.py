@@ -179,6 +179,58 @@ class UploadPresignRouteTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 502)
 
+    @patch("backend.routes.uploads.generate_presigned_download")
+    def test_download_valid_key_returns_image_url(self, mock_download) -> None:
+        listing_id = str(uuid4())
+        object_key = f"listings/{listing_id}/photo.jpg"
+        mock_download.return_value = {
+            "image_url": "https://example-bucket.s3.ap-southeast-2.amazonaws.com/signed",
+            "expires_in": 300,
+            "expires_at": "2026-12-20T12:00:00Z",
+        }
+
+        response = self.client.get(
+            "/uploads/download",
+            params={"listing_id": listing_id, "object_key": object_key},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("image_url", response.json())
+        mock_download.assert_called_once_with(listing_id, object_key)
+
+    @patch("backend.routes.uploads.generate_presigned_download")
+    def test_download_invalid_key_returns_422(self, mock_download) -> None:
+        mock_download.side_effect = ValueError("invalid object key")
+        response = self.client.get(
+            "/uploads/download",
+            params={"listing_id": str(uuid4()), "object_key": "../bad.jpg"},
+        )
+        self.assertEqual(response.status_code, 422)
+
+    @patch("backend.routes.uploads.generate_presigned_download")
+    def test_download_config_error_returns_503(self, mock_download) -> None:
+        mock_download.side_effect = S3ConfigurationError("bucket missing")
+        response = self.client.get(
+            "/uploads/download",
+            params={
+                "listing_id": str(uuid4()),
+                "object_key": "listings/x/photo.jpg",
+            },
+        )
+        self.assertEqual(response.status_code, 503)
+
+    @patch("backend.routes.uploads.generate_presigned_download")
+    def test_download_service_error_returns_502(self, mock_download) -> None:
+        mock_download.side_effect = S3ServiceError("s3 unavailable")
+        response = self.client.get(
+            "/uploads/download",
+            params={
+                "listing_id": str(uuid4()),
+                "object_key": "listings/x/photo.jpg",
+            },
+        )
+        self.assertEqual(response.status_code, 502)
+
 
 if __name__ == "__main__":
     unittest.main()
