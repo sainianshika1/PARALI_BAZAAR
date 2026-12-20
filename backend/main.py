@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import settings
 from backend.database import Base, engine
+from backend.routes.agent import router as agent_router
 from backend.routes.auth import router as auth_router
 from backend.routes.farmer import router as farmer_router
 from backend.routes.health import router as health_router
@@ -13,6 +14,7 @@ from backend.routes.owner import router as owner_router
 from backend.routes.orders import router as orders_router
 from backend.routes.predictions import router as predictions_router
 from backend.routes.recommendations import router as recommendations_router
+from backend.routes.uploads import router as uploads_router
 
 
 @asynccontextmanager
@@ -44,3 +46,5 @@ app.include_router(locations_router)
 app.include_router(orders_router)
 app.include_router(predictions_router)
 app.include_router(recommendations_router)
+app.include_router(agent_router)
+app.include_router(uploads_router)
