@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, Send, ShieldCheck, X } from "lucide-react";
 import { api, demo } from "../api";
-import { t } from "../locale";
+import { language, t } from "../locale";
 
 const FAQS = [
   {
@@ -94,6 +94,7 @@ export default function HelpChat() {
       if (!demo) {
         const result = await api.recommend({
           role: "farmer",
+          language,
           question: "Give simple practical advice on protecting and storing crop residue safely to prevent burning.",
         });
         const liveText = result?.recommendation ?? result?.advice;

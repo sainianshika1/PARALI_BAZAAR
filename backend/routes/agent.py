@@ -27,6 +27,7 @@ class AgentRecommendRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     role: Literal["farmer", "owner"]
+    language: Literal["en", "hi", "pa"] = "en"
     question: Optional[str] = Field(default=None, max_length=2000)
     farmer_id: Optional[UUID] = None
     owner_id: Optional[UUID] = None
@@ -99,17 +100,38 @@ def _enrich_context_from_db(
     return context
 
 
+def _apply_language_instruction(
+    question: Optional[str],
+    language: str,
+) -> Optional[str]:
+    if language == "hi":
+        lang_rule = (
+            "IMPORTANT: Write your entire response ONLY in simple, easy-to-understand Hindi "
+            "(Devanagari script). Do not use English sentences or headings."
+        )
+    elif language == "pa":
+        lang_rule = (
+            "IMPORTANT: Write your entire response ONLY in simple, easy-to-understand Punjabi "
+            "(Gurmukhi script). Do not use English sentences or headings."
+        )
+    else:
+        return question
+    base = (question or "Give practical advice for this user.").strip()
+    return f"{base}\n\n{lang_rule}"
+
+
 @router.post("/agent/recommend", response_model=AgentRecommendResponse)
 async def recommend_action(payload: AgentRecommendRequest) -> dict[str, Any]:
     """Generate an advisory recommendation without executing any marketplace transaction."""
     context = _build_context(payload)
     context = await run_in_threadpool(_enrich_context_from_db, context, payload)
+    prompt_question = _apply_language_instruction(payload.question, payload.language)
     # Run advisory generation without autonomous tool retry loops when called from UI buttons.
     try:
         return await run_in_threadpool(
             generate_recommendation,
             role=payload.role,
-            question=payload.question,
+            question=prompt_question,
             context=context or None,
             tools=[],
         )

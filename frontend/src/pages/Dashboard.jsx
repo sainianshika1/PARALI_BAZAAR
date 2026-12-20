@@ -1,4 +1,4 @@
-import { t } from "../locale";
+import { language, t } from "../locale";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -509,6 +509,7 @@ export default function Dashboard({ role }) {
     try {
       const result = await api.recommend({
         role,
+        language,
         [role + "_id"]: profileId,
         ...(latest
           ? { [farmer ? "residue_id" : "requirement_id"]: latest.id }
