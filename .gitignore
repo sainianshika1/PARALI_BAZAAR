@@ -1,6 +1,14 @@
-.env
+venv/
 .venv/
+data/raw/
 __pycache__/
 *.py[cod]
-.pytest_cache/
 *.db
+.env
+.env.*
+!.env.example
+.ipynb_checkpoints/
+*.log
+.pytest_cache/
+node_modules/
+dist/
