@@ -1,54 +1,55 @@
 # PARALI_BAZAAR
 
-PARALI_BAZAAR connects farmers who have crop residue with industries that can use it, helping reduce stubble burning and create value from agricultural waste.
+PARALI_BAZAAR connects farmers who have crop residue with biomass industries that can use it, helping reduce stubble burning and create value from agricultural waste.
 
-## Backend foundation
+## Features
+- **Marketplace API (FastAPI + PostgreSQL):** Farmer/owner profiles, residue listings, buyer requirements, order offers, reservation, and persisted demo pickup OTP workflow (`PATCH /orders/{id}/pickup`).
+- **ML & Vision Services:** Crop residue estimation (`POST /predict/residue`), regional fire-risk advisory (`POST /predict/risk`), OpenCV visual image analysis (`POST /quality/analyze`), bidirectional matching, dynamic pricing, shared 2.5%/2.5% commission snapshots, and delivery impact summary.
+- **AWS S3 & Strands AI Agents:** Private S3 presigned upload URLs (`POST /uploads/presign`), advisory-only Strands + Amazon Bedrock coordinator (`POST /agent/recommend`).
+- **Frontend (React + Vite):** Multilingual UI (English, Hindi, Punjabi), HelpChat, Impact facts, buyer filters, bank linking demo, and pickup OTP flow.
 
-The backend currently provides:
+## Verified AWS Configuration
+- `AWS_REGION=ap-southeast-2`
+- `PARALI_BEDROCK_MODEL_ID=apac.amazon.nova-lite-v1:0`
+- Private S3 bucket with SSE-S3 encryption and Block Public Access enabled.
 
-- FastAPI application and interactive API docs.
-- PostgreSQL connection and SQLAlchemy session setup.
-- Liveness and database-readiness endpoints.
-- CORS support for the local Vite frontend.
-- Farmer, owner, residue-listing, and buyer-requirement APIs.
-- Order offers and state transitions with quantity reservation on farmer acceptance.
-- Location selectors, farmer/owner matching, price recommendations, and completed-delivery impact summaries.
-- Order settlement snapshots with the agreed 2.5% farmer and 2.5% owner commission calculation.
-- Residue estimation, fire-risk prediction, and visual image-analysis APIs.
-- Fixed-code demo OTP endpoints (not secure authentication).
-
-See [the backend API contract](docs/BACKEND_API_CONTRACT.md) for endpoint details and pending integrations. The APIs do not yet have secure authentication; S3 image storage, payment verification, and agents are not connected. Calculated commissions are not evidence of collected payment.
-
-### Run with Docker
-
-1. Copy `.env.example` to `.env`.
-2. Start the backend and PostgreSQL:
-
+## Run with Docker Compose
+1. Copy `.env.example` to `.env` (never commit `.env`).
+2. Start backend, frontend, and PostgreSQL:
    ```powershell
+   docker compose config --quiet
    docker compose up --build
    ```
+3. Endpoints:
+   - API docs: `http://localhost:8000/docs`
+   - Health checks: `http://localhost:8000/health` and `http://localhost:8000/health/ready`
+   - Frontend: `http://localhost:3000`
 
-3. Open `http://localhost:8000/docs`.
-4. Check `http://localhost:8000/health` and `http://localhost:8000/health/ready`.
+## Run Locally (Without Docker)
+- **Backend (Python 3.13.9):**
+  ```powershell
+  py -3.13 -m venv .venv
+  .\.venv\Scripts\Activate.ps1
+  py -m pip install -r requirements-dev.txt
+  py -m uvicorn backend.main:app --reload
+  ```
+- **Frontend:**
+  ```powershell
+  cd frontend
+  npm install
+  npm run dev
+  ```
 
-The credentials in `.env.example` are for local development only. Replace them before any non-local deployment.
+## Documentation
+- [docs/BACKEND_API_CONTRACT.md](docs/BACKEND_API_CONTRACT.md) — Core backend API contract.
+- [docs/API_CONTRACTS_PROPOSED.md](docs/API_CONTRACTS_PROPOSED.md) — `/uploads/presign`, `object_key` `/quality/analyze`, and `/agent/recommend` schemas.
+- [docs/AWS_S3_SETUP.md](docs/AWS_S3_SETUP.md) — S3 security, IAM templates, and Bedrock setup.
+- [docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md) — Backend/frontend Docker builds & Compose.
+- [docs/DEPLOYMENT_HANDOFF.md](docs/DEPLOYMENT_HANDOFF.md) — Deployment handoff & ECR/EC2 notes.
 
-### Run the API locally
-
-Start PostgreSQL separately, copy `.env.example` to `.env`, then run:
-
+## Tests
 ```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-py -m pip install -r requirements-dev.txt
-py -m uvicorn backend.main:app --reload
-```
-
-Python 3.13.9 is the verified target for the bundled fire-risk model; its scikit-learn dependency is pinned to the model's recorded version.
-
-### Run tests
-
-```powershell
-py -m pip install -r requirements-dev.txt
-py -m pytest
+python -m unittest tests.test_agent_and_upload_routes tests.test_setup_s3 tests.ml.test_s3_service -v
+# Full ML suite (requires Python 3.13.9 + requirements-ml.txt):
+python -m unittest discover -s tests -t . -v
 ```
