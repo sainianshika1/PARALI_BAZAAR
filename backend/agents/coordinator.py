@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 from typing import Any, Dict, Optional, Sequence, Tuple
 
 from backend.agents.prompts import build_recommendation_prompt, build_system_prompt
@@ -139,10 +140,18 @@ def create_coordinator(
         ) from exc
 
 
+def _strip_thinking_tags(text: str) -> str:
+    """Remove model reasoning blocks such as <thinking>...</thinking> from user-facing output."""
+    cleaned = re.sub(r"<thinking>.*?</thinking>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    return cleaned.strip()
+
+
 def _extract_response_text(result: Any) -> str:
     """Extract clean text from a Strands AgentResult or message structure."""
     if isinstance(result, str) and result.strip():
-        return result.strip()
+        cleaned = _strip_thinking_tags(result)
+        if cleaned:
+            return cleaned
 
     message = getattr(result, "message", None)
     if isinstance(message, dict):
@@ -154,12 +163,15 @@ def _extract_response_text(result: Any) -> str:
                 if isinstance(block, dict) and isinstance(block.get("text"), str)
             ]
             joined = "\n".join(chunk for chunk in chunks if chunk)
-            if joined:
-                return joined
+            cleaned = _strip_thinking_tags(joined)
+            if cleaned:
+                return cleaned
         elif isinstance(content, str) and content.strip():
-            return content.strip()
+            cleaned = _strip_thinking_tags(content)
+            if cleaned:
+                return cleaned
 
-    text = str(result).strip() if result is not None else ""
+    text = _strip_thinking_tags(str(result)) if result is not None else ""
     if not text:
         raise AgentExecutionError("The AI coordinator returned an empty response.")
     return text
