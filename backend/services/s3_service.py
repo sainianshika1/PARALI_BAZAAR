@@ -115,8 +115,10 @@ def _get_s3_client() -> Tuple[Any, str]:
             _S3_CLIENT = boto3.client(
                 "s3",
                 region_name=region,
+                endpoint_url=f"https://s3.{region}.amazonaws.com",  # NEW
                 config=Config(
                     signature_version="s3v4",
+                    s3={"addressing_style": "virtual"},  # NEW
                     connect_timeout=5,
                     read_timeout=10,
                     retries={"max_attempts": 3, "mode": "standard"},

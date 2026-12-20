@@ -82,7 +82,6 @@ def build_encryption_configuration() -> Dict[str, Any]:
         "Rules": [
             {
                 "ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"},
-                "BucketKeyEnabled": True,
             }
         ]
     }
@@ -182,7 +181,7 @@ def build_plan(
         [
             "put_public_access_block(all four flags = True)",
             "put_bucket_ownership_controls(BucketOwnerEnforced; ACLs disabled)",
-            "put_bucket_encryption(SSE-S3 AES256, BucketKeyEnabled=True)",
+            "put_bucket_encryption(SSE-S3 AES256)",
             f"put_bucket_cors(origins={validated_origins}, methods=[POST, GET, HEAD])",
             f"put_bucket_tagging(Project=PARALI_BAZAAR, Environment={environment})",
         ]
