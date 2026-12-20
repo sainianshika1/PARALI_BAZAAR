@@ -2,6 +2,7 @@ import asyncio
 from uuid import UUID
 
 import httpx
+import pytest
 from sqlalchemy import inspect
 
 from backend.database import Base, engine
@@ -54,7 +55,12 @@ def make_owner(contact: str = "9123456780") -> dict:
     return response.json()
 
 
-def make_listing(farmer_id: str, quantity: float = 8) -> dict:
+def make_listing(
+    farmer_id: str,
+    quantity: float = 8,
+    *,
+    storage_conditions: str = "Covered",
+) -> dict:
     response = request(
         "POST",
         "/farmers/residue",
@@ -67,7 +73,7 @@ def make_listing(farmer_id: str, quantity: float = 8) -> dict:
             "asking_price_per_tonne_inr": 1800,
             "harvest_date": "2026-12-01",
             "field_clearing_deadline": "2099-12-28",
-            "storage_conditions": "Covered",
+            "storage_conditions": storage_conditions,
             "latitude": 30.9,
             "longitude": 75.85,
         },
@@ -827,25 +833,45 @@ def test_matching_top_k_is_applied_per_listing_and_requirement() -> None:
     assert len(owner_matches.json()["items"]) == 2
 
 
-def test_price_recommendation_returns_optional_suggestion_without_changing_ask() -> None:
+@pytest.mark.parametrize(
+    ("stored_condition", "canonical_condition", "ageing_factor"),
+    [
+        ("Dry and covered", "Dry and covered", 0.5),
+        ("Partially covered", "Partially covered", 1.0),
+        ("Open field", "Open field", 1.5),
+        ("Covered", "Dry and covered", 0.5),
+        ("Indoors", "Dry and covered", 0.5),
+        ("In the field", "Open field", 1.5),
+        ("Uncovered pile", "Open field", 1.5),
+        ("dRY AND coVERED", "Dry and covered", 0.5),
+    ],
+)
+def test_price_recommendation_returns_optional_suggestion_without_changing_ask(
+    stored_condition: str, canonical_condition: str, ageing_factor: float,
+) -> None:
     farmer = make_farmer()
     owner = make_owner()
-    listing = make_listing(farmer["id"])
+    listing = make_listing(farmer["id"], storage_conditions=stored_condition)
     make_requirement(owner["id"])
+    assert listing["storage_conditions"] == stored_condition
 
     response = request(
         "POST",
         "/pricing/recommendation",
-        {"listing_id": listing["id"]},
+        {"listing_id": listing["id"], "calculation_date": "2026-12-19"},
     )
 
     assert response.status_code == 200
-    assert "recommended_price_per_tonne_inr" in response.json()
+    result = response.json()
+    assert result["storage_condition"] == canonical_condition
+    assert result["storage_ageing_factor"] == ageing_factor
+    assert result["recommended_price_per_tonne_inr"] > 0
     saved_listing = request(
         "GET",
         f"/farmers/{farmer['id']}/residue",
     ).json()["items"][0]
     assert saved_listing["asking_price_per_tonne_inr"] == 1800
+    assert saved_listing["storage_conditions"] == stored_condition
 
 
 def test_price_recommendation_reports_unknown_stored_storage_as_server_error() -> None:

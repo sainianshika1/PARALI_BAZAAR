@@ -57,9 +57,11 @@ def _remaining_quantity(available: Decimal, committed: Decimal) -> Decimal:
 def _pricing_storage_condition(value: str) -> str:
     normalized = value.strip().casefold()
     storage_conditions = {
+        "dry and covered": "Dry and covered",
         "covered": "Dry and covered",
         "indoors": "Dry and covered",
         "partially covered": "Partially covered",
+        "open field": "Open field",
         "in the field": "Open field",
         "uncovered pile": "Open field",
     }

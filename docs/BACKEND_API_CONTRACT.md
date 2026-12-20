@@ -208,7 +208,7 @@ Request:
 {"listing_id": "UUID", "calculation_date": "2026-12-19"}
 ```
 
-`calculation_date` is optional. The recommendation uses active records for the same crop, state, and district, and excludes committed quantities. It does not change the listing's asking price. Stored listing storage conditions must map to `Covered`, `Indoors`, `Partially covered`, `In the field`, or `Uncovered pile`; unrecognized stored values return a generic `500` and are logged.
+`calculation_date` is optional. The recommendation uses active records for the same crop, state, and district, and excludes committed quantities. It does not change the listing's asking price. Stored listing storage conditions accept the canonical values `Dry and covered`, `Partially covered`, and `Open field`, as well as the legacy aliases `Covered`, `Indoors`, `In the field`, and `Uncovered pile` (case-insensitive with surrounding whitespace ignored). Unrecognized stored values return a generic `500` and are logged.
 
 ### `GET /impact`
 
