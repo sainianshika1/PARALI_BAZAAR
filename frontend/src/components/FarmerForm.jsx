@@ -381,7 +381,14 @@ export default function FarmerForm({ farmerId, profile, onSave }) {
           risk: risk?.status === "unavailable" ? null : risk,
           quality_report: quality,
         };
-        await api.addResidue(apiPayload, localExtras);
+        const saved = await api.addResidue(apiPayload, localExtras);
+        if (!demo && file && saved?.id) {
+          try {
+            await api.uploadResidueImage(saved.id, file);
+          } catch (uploadErr) {
+            console.warn("Image upload to S3 skipped:", uploadErr?.message);
+          }
+        }
         onSave();
       }
     } catch (err) {

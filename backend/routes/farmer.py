@@ -1,12 +1,19 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from backend.database import get_db
 from backend.models import Farmer, ResidueListing
+from backend.services.s3_service import (
+    S3ConfigurationError,
+    S3ServiceError,
+    validate_uploaded_image,
+)
 from backend.schemas import (
     FarmerCreate,
     FarmerRead,
@@ -103,3 +110,51 @@ def list_farmer_residue(
         .order_by(ResidueListing.created_at.desc())
     ).all()
     return ResidueListingList(items=listings)
+
+
+class AttachListingImageRequest(BaseModel):
+    object_key: str = Field(min_length=1, max_length=512)
+
+
+@router.patch(
+    "/farmers/residue/{listing_id}/image",
+    response_model=ResidueListingRead,
+)
+async def attach_residue_image(
+    listing_id: UUID,
+    payload: AttachListingImageRequest,
+    db: Session = Depends(get_db),
+) -> ResidueListing:
+    listing = db.get(ResidueListing, listing_id)
+    if listing is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Residue listing not found.",
+        )
+
+    try:
+        metadata = await run_in_threadpool(
+            validate_uploaded_image,
+            str(listing_id),
+            payload.object_key,
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(error),
+        ) from error
+    except S3ConfigurationError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Image storage service is temporarily unavailable.",
+        ) from error
+    except S3ServiceError as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not verify uploaded image in S3.",
+        ) from error
+
+    listing.image_reference = metadata["object_key"]
+    db.commit()
+    db.refresh(listing)
+    return listing

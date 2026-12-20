@@ -707,6 +707,31 @@ export const api = {
     });
     return request("/uploads/download?" + query.toString());
   },
+  uploadResidueImage: async (listingId, file) => {
+    if (demo || !listingId || !file) return null;
+    const presign = await request("/uploads/presign", "POST", {
+      listing_id: listingId,
+      content_type: file.type,
+      file_size_bytes: file.size,
+    });
+    const formData = new FormData();
+    Object.entries(presign.fields || {}).forEach(([k, v]) => {
+      formData.append(k, v);
+    });
+    formData.append("file", file);
+    const uploadResponse = await fetch(presign.upload_url, {
+      method: presign.method || "POST",
+      body: formData,
+    });
+    if (!uploadResponse.ok) {
+      throw new Error(t("Could not upload the photo to storage."));
+    }
+    return request(
+      "/farmers/residue/" + encodeURIComponent(listingId) + "/image",
+      "PATCH",
+      { object_key: presign.object_key },
+    );
+  },
   impact: async () => {
     if (!demo) return request("/impact");
     const { orders, residues } = getState();
