@@ -56,6 +56,7 @@ class AgentRouteTests(unittest.TestCase):
             role="farmer",
             question="How should I protect crop residue?",
             context=None,
+            tools=[],
         )
 
     @patch("backend.routes.agent.generate_recommendation")
@@ -85,6 +86,7 @@ class AgentRouteTests(unittest.TestCase):
             role="farmer",
             question=None,
             context={"farmer_id": farmer_id, "residue_id": residue_id},
+            tools=[],
         )
 
     def test_invalid_role_returns_422(self) -> None:

@@ -59,16 +59,59 @@ def _build_context(payload: AgentRecommendRequest) -> Dict[str, Any]:
     return merged
 
 
+def _enrich_context_from_db(
+    context: Dict[str, Any],
+    payload: AgentRecommendRequest,
+) -> Dict[str, Any]:
+    """Attach real listing/requirement facts from PostgreSQL when IDs are supplied."""
+    if payload.residue_id is None and payload.requirement_id is None:
+        return context
+    try:
+        from backend.database import SessionLocal
+        from backend.models import BuyerRequirement, ResidueListing
+
+        with SessionLocal() as db:
+            if payload.residue_id is not None:
+                listing = db.get(ResidueListing, payload.residue_id)
+                if listing is not None:
+                    context.setdefault("listing", {
+                        "crop_type": listing.crop_type,
+                        "state": listing.state,
+                        "district": listing.district,
+                        "available_quantity_t": float(listing.available_quantity_t),
+                        "asking_price_per_tonne_inr": float(listing.asking_price_per_tonne_inr),
+                        "harvest_date": str(listing.harvest_date),
+                        "field_clearing_deadline": str(listing.field_clearing_deadline),
+                        "storage_conditions": listing.storage_conditions,
+                    })
+            if payload.requirement_id is not None:
+                req = db.get(BuyerRequirement, payload.requirement_id)
+                if req is not None:
+                    context.setdefault("requirement", {
+                        "crop_type": req.crop_type,
+                        "quantity_t": float(req.quantity),
+                        "offered_price_per_tonne_inr": float(req.price),
+                        "deadline": str(req.deadline),
+                        "quality_requirements": req.quality_requirements,
+                    })
+    except Exception:
+        logger.debug("Skipping DB context enrichment for /agent/recommend.", exc_info=True)
+    return context
+
+
 @router.post("/agent/recommend", response_model=AgentRecommendResponse)
 async def recommend_action(payload: AgentRecommendRequest) -> dict[str, Any]:
     """Generate an advisory recommendation without executing any marketplace transaction."""
     context = _build_context(payload)
+    context = await run_in_threadpool(_enrich_context_from_db, context, payload)
+    # Run advisory generation without autonomous tool retry loops when called from UI buttons.
     try:
         return await run_in_threadpool(
             generate_recommendation,
             role=payload.role,
             question=payload.question,
             context=context or None,
+            tools=[],
         )
     except ValueError as error:
         raise HTTPException(

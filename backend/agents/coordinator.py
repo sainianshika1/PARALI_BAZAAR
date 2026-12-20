@@ -121,6 +121,12 @@ def create_coordinator(
         if isinstance(system_prompt, str) and system_prompt.strip()
         else build_system_prompt(normalized_role)
     )
+    resolved_prompt = (
+        resolved_prompt.rstrip()
+        + "\n\nSafety rule: Never retry a failed tool call with guessed or invented values. "
+        "If required inputs for a tool are missing or unavailable, skip calling that tool and "
+        "respond immediately with concise, practical, farmer-friendly advice using only the provided context."
+    )
 
     Agent, BedrockModel = _load_strands_dependencies()
     try:
@@ -185,6 +191,7 @@ def generate_recommendation(
     model_id: Optional[str] = None,
     region_name: Optional[str] = None,
     temperature: Optional[float] = None,
+    tools: Optional[Sequence[Any]] = None,
     agent: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Run the Strands coordinator to generate an advisory plan without executing transactions."""
@@ -207,6 +214,7 @@ def generate_recommendation(
             model_id=resolved_model_id,
             region_name=region_name,
             temperature=temperature,
+            tools=tools,
         )
     )
 
