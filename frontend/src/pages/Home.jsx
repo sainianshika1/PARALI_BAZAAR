@@ -170,9 +170,6 @@ export default function Home() {
           ))}
         </nav>
         <Language />
-        <a className="start" href="#roles">
-          {t("Get Started")}
-        </a>
       </header>
       <main id="main">
         <section className="sunrise">
