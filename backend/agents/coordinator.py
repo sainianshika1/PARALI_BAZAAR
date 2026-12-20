@@ -125,7 +125,10 @@ def create_coordinator(
         resolved_prompt.rstrip()
         + "\n\nSafety rule: Never retry a failed tool call with guessed or invented values. "
         "If required inputs for a tool are missing or unavailable, skip calling that tool and "
-        "respond immediately with concise, practical, farmer-friendly advice using only the provided context."
+        "respond immediately with concise, practical, farmer-friendly advice using only the provided context. "
+        "STRICTLY DO NOT invent or fabricate buyer names, distances, prices, quantities, dates, commissions, "
+        "or fire-risk numbers that are not explicitly in the provided context. "
+        "Write in 3 to 5 short, clear plain-text sentences (no Markdown headings like ### or **bold** markers)."
     )
 
     Agent, BedrockModel = _load_strands_dependencies()
@@ -147,8 +150,11 @@ def create_coordinator(
 
 
 def _strip_thinking_tags(text: str) -> str:
-    """Remove model reasoning blocks such as <thinking>...</thinking> from user-facing output."""
+    """Remove model reasoning blocks and raw Markdown markers from user-facing output."""
     cleaned = re.sub(r"<thinking>.*?</thinking>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    cleaned = re.sub(r"^#{1,6}\s*", "", cleaned, flags=re.MULTILINE)
+    cleaned = cleaned.replace("**", "").replace("__", "")
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
     return cleaned.strip()
 
 

@@ -1551,7 +1551,7 @@ export default function Dashboard({ role }) {
                         ? t("Plan your straw sale")
                         : t("Plan your biomass purchase")}
                     </h3>
-                    <p>
+                    <p style={{ whiteSpace: "pre-line", lineHeight: 1.55 }}>
                       {tip ||
                         (farmer
                           ? t(
