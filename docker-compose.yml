@@ -22,14 +22,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-parali}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-parali_bazaar}
       APP_ENVIRONMENT: ${APP_ENVIRONMENT:-development}
       DEMO_OTP: ${DEMO_OTP:-123456}
       CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173","http://localhost:3000"]}
       PARALI_S3_BUCKET: ${PARALI_S3_BUCKET:-}
-      AWS_REGION: ${AWS_REGION:-ap-south-1}
-      PARALI_BEDROCK_MODEL_ID: ${PARALI_BEDROCK_MODEL_ID:-}
+      AWS_REGION: ${AWS_REGION:-ap-southeast-2}
+      PARALI_BEDROCK_MODEL_ID: ${PARALI_BEDROCK_MODEL_ID:-apac.amazon.nova-lite-v1:0}
       PARALI_AGENT_TEMPERATURE: ${PARALI_AGENT_TEMPERATURE:-0.2}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
