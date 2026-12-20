@@ -745,6 +745,20 @@ export const api = {
     }
     return updated;
   },
+  priceRecommendation: async (listingId) => {
+    if (demo) {
+      return {
+        status: "unavailable",
+        recommended_price_per_tonne_inr: null,
+        unavailable_reason: t(
+          "Dynamic pricing requires a live backend connection and comparable buyer offers.",
+        ),
+      };
+    }
+    return request("/pricing/recommendation", "POST", {
+      listing_id: listingId,
+    });
+  },
   impact: async () => {
     if (!demo) return request("/impact");
     const { orders, residues } = getState();

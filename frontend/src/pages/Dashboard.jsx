@@ -22,6 +22,7 @@ import FarmerForm, {
 import OwnerForm from "../components/OwnerForm";
 import BuyerCard from "../components/BuyerCard";
 import QualityCard from "../components/QualityCard";
+import PriceRecommendationCard from "../components/PriceRecommendationCard";
 import ResidueImage from "../components/ResidueImage";
 import RiskCard from "../components/RiskCard";
 import OrderCard from "../components/OrderCard";
@@ -1033,6 +1034,10 @@ export default function Dashboard({ role }) {
                                 {t("per tonne")}
                               </p>
                             )}
+                            <PriceRecommendationCard
+                              listingId={item.id}
+                              askingPrice={item.asking_price_per_tonne_inr}
+                            />
                             {item.estimated_generated_residue_t != null && (
                               <p>
                                 {t("Estimated gross residue:")}{" "}
