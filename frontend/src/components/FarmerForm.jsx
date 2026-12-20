@@ -155,9 +155,47 @@ export default function FarmerForm({ farmerId, profile, onSave }) {
   const [reports, setReports] = useState({});
   const [latInput, setLatInput] = useState("");
   const [lonInput, setLonInput] = useState("");
+  const [placeQuery, setPlaceQuery] = useState("");
+  const [searchingPlace, setSearchingPlace] = useState(false);
   const [locStatus, setLocStatus] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+
+  async function searchFarmLocation() {
+    const query = placeQuery.trim();
+    if (!query) {
+      setLocStatus(t("Enter a village, city, or district name to search."));
+      return;
+    }
+    setSearchingPlace(true);
+    setLocStatus(t("Finding coordinates…"));
+    try {
+      const res = await fetch(
+        "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" +
+          encodeURIComponent(query),
+      );
+      const results = res.ok ? await res.json() : [];
+      if (!Array.isArray(results) || results.length === 0) {
+        setLocStatus(
+          t("Location not found. Try adding the district or state name, or enter coordinates manually."),
+        );
+        return;
+      }
+      const match = results[0];
+      setLatInput(Number(match.lat).toFixed(6));
+      setLonInput(Number(match.lon).toFixed(6));
+      setReports((current) => ({ ...current, risk: undefined }));
+      setLocStatus(
+        t("Location set to:") + " " + (match.display_name || query),
+      );
+    } catch {
+      setLocStatus(
+        t("Could not search location right now. Enter coordinates manually or use your current location."),
+      );
+    } finally {
+      setSearchingPlace(false);
+    }
+  }
 
   function useDeviceLocation() {
     if (!navigator.geolocation) {
@@ -483,13 +521,33 @@ export default function FarmerForm({ farmerId, profile, onSave }) {
             ))}
           </select>
         </label>
+        <label className="full">
+          {t("Search any farm location (village, town, or district)")}
+          <div className="actions" style={{ marginTop: 6, flexWrap: "wrap" }}>
+            <input
+              type="text"
+              value={placeQuery}
+              onChange={(event) => setPlaceQuery(event.target.value)}
+              placeholder={t("e.g. Karnal, Haryana or Ludhiana, Punjab")}
+              style={{ flex: "1 1 220px" }}
+            />
+            <button
+              type="button"
+              className="button secondary"
+              onClick={searchFarmLocation}
+              disabled={searchingPlace}
+            >
+              {searchingPlace ? t("Searching…") : t("Find location")}
+            </button>
+          </div>
+        </label>
         <div className="full actions">
           <button
             type="button"
             className="button secondary"
             onClick={useDeviceLocation}
           >
-            {t("Use my location")}
+            {t("Use my current location")}
           </button>
           <small>
             {locStatus ||

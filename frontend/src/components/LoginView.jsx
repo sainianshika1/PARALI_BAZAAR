@@ -28,7 +28,9 @@ export default function LoginView({
     : null;
   const demoPhone = demoAccount
     ? normalizePhone(demoAccount.contact ?? demoAccount.phone)
-    : "";
+    : farmer
+      ? "9876543210"
+      : "9811223344";
 
   function switchRole(nextRole) {
     setRole(nextRole);
@@ -153,12 +155,15 @@ export default function LoginView({
             </div>
           ) : (
             <section className="panel auth-card">
-              {demo && demoPhone && (
+              {demoPhone && (
                 <div className="notice demo-hint">
                   <span>
-                    {t("Demo account phone:")}{" "}
-                    <strong>{demoPhone}</strong> (
-                    {farmer ? demoAccount.name : demoAccount.industry_name})
+                    {t("Demo login:")}{" "}
+                    <strong>{demoPhone}</strong> · {t("OTP:")}{" "}
+                    <strong>123456</strong>
+                    {demoAccount
+                      ? ` (${farmer ? demoAccount.name : demoAccount.industry_name})`
+                      : ""}
                   </span>
                   <button
                     type="button"
